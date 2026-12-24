@@ -25,5 +25,8 @@ bin/
 ### VS Code ###
 .vscode/
 
+# Local sound masters and editor files
+/audio-source.local/
+
 ### Mac OS ###
 .DS_Store

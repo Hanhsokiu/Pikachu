@@ -1,256 +1,160 @@
-import React, { useState, useEffect } from 'react';
-import { pikachuAudio } from '../utils/pikachuAudio';
-import { 
-  isOnline, 
-  signUpUser, 
-  signInUser, 
-  signOutUser, 
-  getCurrentUser, 
-  fetchAchievements, 
-  ALL_ACHIEVEMENTS 
-} from '../utils/supabaseClient';
+import { useEffect, useState } from 'react'
+import { pikachuAudio } from '../utils/pikachuAudio'
+import { accountName, authErrorMessage } from '../utils/authFlow'
+import {
+  isOnline, signUpUser, signInUser, signOutUser, signInWithGoogle, googleEnabled,
+  sendSignInLink, getLocalAchievements,
+} from '../utils/supabaseClient'
 
-export default function AuthModal({ onClose }) {
-  const [activeTab, setActiveTab] = useState('login'); // login, register, profile
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState(null);
-  const [unlockedAchievements, setUnlockedAchievements] = useState([]);
+import { Collection } from './Collection'
+import { Panel } from './Ui'
+import { Face } from '../adventure/Parts'
 
-  // Tải trạng thái đăng nhập và danh mục thành tựu
+function GoogleMark() {
+  return <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84a10.12 10.12 0 0 1-4.4 6.64v5.52h7.13c4.17-3.84 6.55-9.5 6.55-16.17Z"/>
+    <path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.13-5.52c-1.97 1.32-4.49 2.1-7.43 2.1-5.73 0-10.58-3.87-12.31-9.07H4.32v5.7A22 22 0 0 0 24 46Z"/>
+    <path fill="#FBBC05" d="M11.69 28.18a13.23 13.23 0 0 1 0-8.36v-5.7H4.32a22.04 22.04 0 0 0 0 19.76Z"/>
+    <path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2A22 22 0 0 0 4.32 14.12l7.37 5.7C13.42 14.62 18.27 10.75 24 10.75Z"/>
+  </svg>
+}
+
+function Login({ initialError }) {
+  const [mode, setMode] = useState('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [error, setError] = useState(initialError ? authErrorMessage(initialError) : '')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState('')
+  const [google, setGoogle] = useState(null)
+  const register = mode === 'register'
+  const link = mode === 'link'
+
   useEffect(() => {
-    const initAuth = async () => {
-      if (!isOnline()) return;
-      
-      setLoading(true);
-      try {
-        const currentUser = await getCurrentUser();
-        if (currentUser) {
-          setUser(currentUser);
-          setActiveTab('profile');
-          const achs = await fetchAchievements();
-          setUnlockedAchievements(achs);
-        }
-      } catch (err) {
-        console.error("Lỗi lấy phiên đăng nhập:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    initAuth();
-  }, []);
+    let active = true
+    googleEnabled().then(enabled => {
+      if (active) setGoogle(enabled)
+    }).catch(() => { if (active) setGoogle('retry') })
+    // Navigating back from Google's chooser can restore this page from bfcache.
+    const restore = () => setBusy('')
+    window.addEventListener('pageshow', restore)
+    return () => { active = false; window.removeEventListener('pageshow', restore) }
+  }, [])
 
-  const handleAction = async (e) => {
-    e.preventDefault();
-    if (!isOnline()) {
-      setError("Tính năng này cần cấu hình kết nối Supabase.");
-      return;
-    }
-
-    setError('');
-    setLoading(true);
-    pikachuAudio.playSound('click');
-
-    try {
-      if (activeTab === 'login') {
-        const data = await signInUser(email, password);
-        setUser(data.user);
-        setActiveTab('profile');
-        const achs = await fetchAchievements();
-        setUnlockedAchievements(achs);
-      } else if (activeTab === 'register') {
-        if (!displayName.trim()) {
-          setError("Vui lòng điền tên hiển thị.");
-          setLoading(false);
-          return;
-        }
-        const data = await signUpUser(email, password, displayName.trim());
-        alert("Đăng ký thành công! Vui lòng kiểm tra email xác nhận (nếu có cấu hình) hoặc đăng nhập ngay.");
-        setActiveTab('login');
-      }
-    } catch (err) {
-      setError(err.message || "Đã xảy ra lỗi. Vui lòng thử lại.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    pikachuAudio.playSound('click');
-    setLoading(true);
-    try {
-      await signOutUser();
-      setUser(null);
-      setActiveTab('login');
-      setUnlockedAchievements([]);
-      setEmail('');
-      setPassword('');
-      setDisplayName('');
-    } catch (err) {
-      console.error("Lỗi đăng xuất:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleClose = () => {
-    pikachuAudio.playSound('click');
-    onClose();
-  };
-
-  const isUserUnlocked = (id) => unlockedAchievements.includes(id);
-
-  // Render nếu chưa cấu hình Supabase
-  if (!isOnline()) {
-    const localAchs = () => {
-      try {
-        const saved = localStorage.getItem('pikachu_achievements');
-        return saved ? JSON.parse(saved) : [];
-      } catch (e) {
-        return [];
-      }
-    };
-    const unlockedLocal = localAchs();
-
-    return (
-      <div className="auth-modal-overlay">
-        <div className="auth-modal">
-          <h3 className="auth-title">🏆 THÀNH TỰU CỦA BẠN</h3>
-          <p className="auth-info-text" style={{ fontSize: '13px', color: 'var(--accent-orange)' }}>
-            Đang chạy chế độ Offline (Cục bộ). Kết nối Supabase để đồng bộ hóa tài khoản trực tuyến.
-          </p>
-
-          <div className="achievement-list">
-            {ALL_ACHIEVEMENTS.map(ach => {
-              const unlocked = unlockedLocal.includes(ach.id);
-              return (
-                <div key={ach.id} className={`achievement-item ${unlocked ? 'unlocked' : ''}`}>
-                  <span className="achievement-icon">{ach.icon}</span>
-                  <div className="achievement-info">
-                    <span className="achievement-name">{ach.name}</span>
-                    <span className="achievement-desc">{ach.desc}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <button className="auth-btn-primary" onClick={handleClose} style={{ marginTop: '20px' }}>
-            ĐỒNG Ý
-          </button>
-        </div>
-      </div>
-    );
+  function switchMode(next) {
+    setMode(next)
+    setPassword('')
+    setError('')
+    setNotice('')
   }
 
-  return (
-    <div className="auth-modal-overlay">
-      <div className="auth-modal">
-        {activeTab !== 'profile' ? (
-          <>
-            <h3 className="auth-title">{activeTab === 'login' ? 'ĐĂNG NHẬP' : 'ĐĂNG KÝ'}</h3>
-            
-            <div className="auth-tabs">
-              <button 
-                className={`auth-tab-btn ${activeTab === 'login' ? 'active' : ''}`}
-                onClick={() => {
-                  pikachuAudio.playSound('click');
-                  setActiveTab('login');
-                  setError('');
-                }}
-              >
-                Đăng nhập
-              </button>
-              <button 
-                className={`auth-tab-btn ${activeTab === 'register' ? 'active' : ''}`}
-                onClick={() => {
-                  pikachuAudio.playSound('click');
-                  setActiveTab('register');
-                  setError('');
-                }}
-              >
-                Đăng ký
-              </button>
-            </div>
+  async function submit(method) {
+    if (busy) return
+    setError('')
+    setNotice('')
+    setBusy(method)
+    pikachuAudio.playSound('click')
+    try {
+      if (method === 'google') {
+        if (google !== true && !(await googleEnabled())) {
+          setGoogle(false)
+          setError(authErrorMessage({ code: 'provider_disabled' }))
+          return
+        }
+        await signInWithGoogle()
+        return
+      }
+      const address = email.trim()
+      if (link) {
+        await sendSignInLink(address)
+      } else if (register) {
+        if (!name.trim()) {
+          setError('Vui lòng nhập tên hiển thị.')
+          return
+        }
+        const data = await signUpUser(address, password, name.trim())
+        if (data.session) return
+      } else {
+        await signInUser(address, password)
+        return
+      }
+      setPassword('')
+      setNotice('Hãy kiểm tra hộp thư và thư rác của ' + address +
+        '. Mở liên kết mới nhất trên cùng trình duyệt và thiết bị này.')
+    } catch (err) {
+      setError(authErrorMessage(err))
+    } finally {
+      setBusy('')
+    }
+  }
 
-            <form onSubmit={handleAction}>
-              {activeTab === 'register' && (
-                <input 
-                  type="text" 
-                  placeholder="Tên hiển thị (Viết hoa không dấu)" 
-                  className="auth-input"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value.toUpperCase())}
-                  required
-                />
-              )}
-              <input 
-                type="email" 
-                placeholder="Email của bạn" 
-                className="auth-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <input 
-                type="password" 
-                placeholder="Mật khẩu (Tối thiểu 6 ký tự)" 
-                className="auth-input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-
-              {error && <div className="auth-error">{error}</div>}
-
-              <button type="submit" className="auth-btn-primary" disabled={loading}>
-                {loading ? 'Đang kết nối...' : activeTab === 'login' ? 'ĐĂNG NHẬP' : 'ĐĂNG KÝ TÀI KHOẢN'}
-              </button>
-            </form>
-          </>
-        ) : (
-          <>
-            <h3 className="auth-title" style={{ marginBottom: '5px' }}>TÀI KHOẢN</h3>
-            <p className="auth-info-text" style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '15px' }}>
-              Chào mừng, <span style={{ color: 'var(--accent-cyan)', fontWeight: 'bold' }}>{user?.user_metadata?.display_name || user?.email}</span>
-            </p>
-
-            <h4 style={{ fontSize: '14px', color: 'var(--accent-gold)', fontWeight: 'bold', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '5px' }}>
-              🏆 THÀNH TỰU ({unlockedAchievements.length}/{ALL_ACHIEVEMENTS.length})
-            </h4>
-
-            <div className="achievement-list">
-              {ALL_ACHIEVEMENTS.map(ach => {
-                const unlocked = isUserUnlocked(ach.id);
-                return (
-                  <div key={ach.id} className={`achievement-item ${unlocked ? 'unlocked' : ''}`}>
-                    <span className="achievement-icon">{ach.icon}</span>
-                    <div className="achievement-info">
-                      <span className="achievement-name">{ach.name}</span>
-                      <span className="achievement-desc">{ach.desc}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <button className="auth-btn-primary" onClick={handleLogout} style={{ marginTop: '20px', background: '#5a2828', color: '#fff', boxShadow: 'none' }}>
-              ĐĂNG XUẤT
-            </button>
-          </>
-        )}
-
-        <button 
-          className="auth-btn-primary" 
-          onClick={handleClose} 
-          style={{ marginTop: '10px', background: '#323c50', color: '#fff', boxShadow: 'none' }}
-        >
-          QUAY LẠI
-        </button>
-      </div>
+  return <>
+    <div className="auth-tabs">
+      {['login', 'register'].map(tab => <button key={tab} disabled={!!busy}
+        className={'auth-tab-btn ' + (mode === tab || (link && tab === 'login') ? 'active' : '')}
+        onClick={() => switchMode(tab)}>{tab === 'login' ? 'Đăng nhập' : 'Đăng ký'}</button>)}
     </div>
-  );
+    <button className="auth-google" disabled={!!busy || google === null || google === false}
+      onClick={() => submit('google')}>
+      <GoogleMark />{busy === 'google' ? 'Đang mở Google…' : 'Tiếp tục với Google'}
+    </button>
+    <p className="auth-method-note">
+      {google === null ? 'Đang kiểm tra kết nối Google…'
+        : google === false ? 'Google chưa được bật. Bạn có thể dùng email bên dưới.'
+        : google === 'retry' ? 'Chưa kiểm tra được kết nối Google. Bạn có thể thử lại hoặc dùng email.'
+        : 'Dùng tài khoản Google của bạn. Lần đầu đăng nhập sẽ tạo tài khoản game.'}
+    </p>
+    <div className="auth-divider">hoặc dùng email</div>
+    <form onSubmit={e => { e.preventDefault(); submit(mode) }}>
+      {register && <input className="auth-input" type="text" name="nickname" autoComplete="nickname"
+        required maxLength={40} placeholder="Tên hiển thị" aria-label="Tên hiển thị"
+        value={name} onChange={e => setName(e.target.value)} />}
+      <input type="email" name="email" autoComplete="email" required className="auth-input"
+        placeholder="Địa chỉ email" aria-label="Địa chỉ email" value={email} onChange={e => setEmail(e.target.value)} />
+      {!link && <input type="password" name="password" required minLength={register ? 6 : undefined}
+        autoComplete={register ? 'new-password' : 'current-password'} className="auth-input"
+        placeholder={register ? 'Mật khẩu game (ít nhất 6 ký tự)' : 'Mật khẩu game'} aria-label="Mật khẩu game"
+        value={password} onChange={e => setPassword(e.target.value)} />}
+      {link && <p className="auth-method-note">Mở liên kết trong email để đăng nhập. Nếu chưa có tài khoản, game sẽ tạo cho bạn.</p>}
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      <button type="submit" className="auth-btn-primary" disabled={!!busy}>
+        {busy ? 'Đang kết nối…' : link ? 'Gửi liên kết đăng nhập' : register ? 'Đăng ký tài khoản' : 'Đăng nhập'}
+      </button>
+    </form>
+    <button className="auth-link" disabled={!!busy} onClick={() => switchMode(link ? 'login' : 'link')}>
+      {link ? 'Dùng mật khẩu game' : 'Nhận liên kết qua email, không cần mật khẩu'}
+    </button>
+  </>
+}
+
+export default function AuthModal({ account, pending, initialError, onClose }) {
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [error, setError] = useState('')
+  async function logout() {
+    setLoggingOut(true)
+    try {
+      await signOutUser()
+    } catch {
+      setError('Đăng xuất chưa thành công. Vui lòng thử lại.')
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+  const title = !isOnline() ? 'Bộ sưu tập' : account ? 'Hồ sơ của bạn' : 'Tài khoản'
+  return <Panel title={title} close={onClose} styleName="auth-modal">
+    {!isOnline() ? <Collection /> : pending ? <p role="status">Đang xác nhận…</p> : account ? <>
+      <div className="identity"><span><Face face={4} /></span>
+        <p><strong>{accountName(account)}</strong><br />{account.email}</p></div>
+      <Collection key={account.id} account={account} />
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      <button className="auth-btn-primary auth-logout" onClick={logout} disabled={loggingOut}>Đăng xuất</button>
+    </> : <Login initialError={initialError} />}
+    {isOnline() && !pending && !account && getLocalAchievements().length > 0 &&
+      <details className="auth-guest">
+        <summary>Thành tựu khách trên thiết bị này</summary>
+        <Collection />
+      </details>}
+  </Panel>
 }

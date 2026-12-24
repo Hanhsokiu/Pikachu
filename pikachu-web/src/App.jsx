@@ -1,5 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
+import '@fontsource-variable/nunito';
+import './adventure/adventure.css';
 import './App.css';
+import './play.css';
+import { Panel, Settings } from './components/Ui';
+import { Collection } from './components/Collection';
 import { pikachuAudio } from './utils/pikachuAudio';
 import Instructions from './components/Instructions';
 import Leaderboard from './components/Leaderboard';
@@ -7,229 +12,93 @@ import ClassicGame from './components/ClassicGame';
 import OverloadGame from './components/OverloadGame';
 import AuthModal from './components/AuthModal';
 import HomeScreen from './components/HomeScreen';
+import { authResult, onAuthChange } from './utils/supabaseClient';
+
+const Adventure = lazy(() => import('./adventure/Adventure'));
 
 export default function App() {
-  const [screen, setScreen] = useState('HOME'); // HOME, DIFFICULTY, GAME_CLASSIC, GAME_OVERLOAD, RANK, INSTRUCTIONS
-  const [classicParams, setClassicParams] = useState(null);
+  const [screen, setScreen] = useState('HOME');
+  const [difficulty, setDifficulty] = useState(0);
+  const [popup, setPopup] = useState('');
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(''), 3500)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [isMuted, setIsMuted] = useState(pikachuAudio.isMuted());
-  const [bgmVol, setBgmVol] = useState(Math.round(pikachuAudio.getBGMVolume() * 100));
-  const [sfxVol, setSfxVol] = useState(Math.round(pikachuAudio.getSFXVolume() * 100));
-
-  const handleBgmChange = (e) => {
-    const val = parseFloat(e.target.value) / 100;
-    setBgmVol(e.target.value);
-    pikachuAudio.setBGMVolume(val);
-  };
-
-  const handleSfxChange = (e) => {
-    const val = parseFloat(e.target.value) / 100;
-    setSfxVol(e.target.value);
-    pikachuAudio.setSFXVolume(val);
-  };
-
-  const handleToggleMute = () => {
-    const muted = pikachuAudio.toggleMute();
-    setIsMuted(muted);
-  };
-
-  // Khởi động nhạc nền khi có tương tác đầu tiên từ người dùng
+  const [showAuthModal, setShowAuthModal] = useState(Boolean(authResult));
+  const [authPending, setAuthPending] = useState(Boolean(authResult));
+  const [authError, setAuthError] = useState(null);
+  const [account, setAccount] = useState(null);
+  useEffect(() => onAuthChange(setAccount), []);
   useEffect(() => {
-    const handleFirstInteraction = () => {
-      pikachuAudio.playBGM();
-      window.removeEventListener('click', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
-    };
-
-    window.addEventListener('click', handleFirstInteraction);
-    window.addEventListener('keydown', handleFirstInteraction);
-
-    return () => {
-      window.removeEventListener('click', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
-    };
+    if (!authResult) return;
+    let active = true;
+    authResult.then(({ error }) => {
+      if (!active) return;
+      setAuthError(error);
+      setAuthPending(false);
+    });
+    return () => { active = false; };
   }, []);
+  const [isMuted, setIsMuted] = useState(pikachuAudio.isMuted());
 
-  const handleNavigate = (targetScreen) => {
-    pikachuAudio.playSound('click');
-    setScreen(targetScreen);
-  };
-
-  const startClassicGame = (playRow, playCol, difficulty, maxTime, shuffles) => {
-    pikachuAudio.playSound('click');
-    setClassicParams({ playRow, playCol, difficulty, maxTime, shuffles });
-    setScreen('GAME_CLASSIC');
-  };
-
-  return (
-    <div className="app-container">
-      {screen === 'HOME' && (
-        <HomeScreen
-          onNavigate={handleNavigate}
-          onSettings={() => {
-            pikachuAudio.playSound('click');
-            setShowSettingsModal(true);
-          }}
-          onAccount={() => setShowAuthModal(true)}
-        />
-      )}
-
-      {showAuthModal && (
-        <AuthModal onClose={() => setShowAuthModal(false)} />
-      )}
-
-      {showSettingsModal && (
-        <div className="settings-modal-overlay">
-          <div className="settings-modal">
-            <h3 className="settings-title">CÀI ĐẶT</h3>
-            
-            <div className="settings-mute-row">
-              <span className="settings-mute-label">Tắt âm toàn bộ</span>
-              <label className="switch">
-                <input 
-                  type="checkbox" 
-                  checked={isMuted} 
-                  onChange={handleToggleMute} 
-                />
-                <span className="slider-toggle"></span>
-              </label>
-            </div>
-
-            <div className="settings-group">
-              <label className="settings-label">
-                <span>Nhạc nền (BGM)</span>
-                <span>{isMuted ? 'Tắt' : `${bgmVol}%`}</span>
-              </label>
-              <div className="settings-slider-container">
-                <input 
-                  type="range" 
-                  min="0" 
-                  max="100" 
-                  value={bgmVol} 
-                  onChange={handleBgmChange} 
-                  className="settings-slider"
-                  disabled={isMuted}
-                />
-              </div>
-            </div>
-
-            <div className="settings-group">
-              <label className="settings-label">
-                <span>Hiệu ứng (SFX)</span>
-                <span>{isMuted ? 'Tắt' : `${sfxVol}%`}</span>
-              </label>
-              <div className="settings-slider-container">
-                <input 
-                  type="range" 
-                  min="0" 
-                  max="100" 
-                  value={sfxVol} 
-                  onChange={handleSfxChange} 
-                  className="settings-slider"
-                  disabled={isMuted}
-                />
-              </div>
-            </div>
-
-            <button 
-              className="btn-settings-close" 
-              onClick={() => {
-                pikachuAudio.playSound('click');
-                setShowSettingsModal(false);
-              }}
-            >
-              ĐỒNG Ý
-            </button>
-          </div>
-        </div>
-      )}
-
-      {screen === 'DIFFICULTY' && (
-        <div className="panel difficulty-screen">
-          <h2 className="title-main" style={{ fontSize: '28px', marginBottom: '6px' }}>CHỌN ĐỘ KHÓ</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', letterSpacing: '0.5px' }}>
-            Chế độ Cổ Điển — Dọn sạch toàn bộ bàn cờ để chiến thắng
-          </p>
-
-          <div className="diff-cards">
-            {/* DỄ */}
-            <div className="diff-card easy" onClick={() => startClassicGame(6, 6, 0, 400, 5)}>
-              <div className="diff-card-icon">🌿</div>
-              <div className="diff-card-info">
-                <div className="diff-card-title">DỄ</div>
-                <div className="diff-card-stats">
-                  <span className="diff-stat">🎴 5 loại hình</span>
-                  <span className="diff-stat">⏱ 400 giây</span>
-                  <span className="diff-stat">🔀 5 lần đổi</span>
-                </div>
-              </div>
-              <div className="diff-card-arrow">›</div>
-            </div>
-
-            {/* TRUNG BÌNH */}
-            <div className="diff-card normal" onClick={() => startClassicGame(10, 10, 1, 300, 3)}>
-              <div className="diff-card-icon">🔥</div>
-              <div className="diff-card-info">
-                <div className="diff-card-title">TRUNG BÌNH</div>
-                <div className="diff-card-stats">
-                  <span className="diff-stat">🎴 15 loại hình</span>
-                  <span className="diff-stat">⏱ 300 giây</span>
-                  <span className="diff-stat">🔀 3 lần đổi</span>
-                </div>
-              </div>
-              <div className="diff-card-arrow">›</div>
-            </div>
-
-            {/* KHÓ */}
-            <div className="diff-card hard" onClick={() => startClassicGame(14, 14, 2, 210, 1)}>
-              <div className="diff-card-icon">💀</div>
-              <div className="diff-card-info">
-                <div className="diff-card-title">KHÓ</div>
-                <div className="diff-card-stats">
-                  <span className="diff-stat">🎴 21 loại hình</span>
-                  <span className="diff-stat">⏱ 210 giây</span>
-                  <span className="diff-stat">🔀 1 lần đổi</span>
-                </div>
-              </div>
-              <div className="diff-card-arrow">›</div>
-            </div>
-          </div>
-
-          <button className="menu-btn btn-back" onClick={() => handleNavigate('HOME')} style={{ width: '100%' }}>
-            ← QUAY LẠI
-          </button>
-        </div>
-      )}
-
-
-      {screen === 'INSTRUCTIONS' && (
-        <Instructions onBack={() => handleNavigate('HOME')} />
-      )}
-
-      {screen === 'RANK' && (
-        <Leaderboard onBack={() => handleNavigate('HOME')} />
-      )}
-
-      {screen === 'GAME_CLASSIC' && classicParams && (
-        <ClassicGame 
-          {...classicParams} 
-          onHome={() => {
-            pikachuAudio.stopBGM();
-            handleNavigate('HOME');
-          }} 
-        />
-      )}
-
-      {screen === 'GAME_OVERLOAD' && (
-        <OverloadGame 
-          onHome={() => {
-            pikachuAudio.stopBGM();
-            handleNavigate('HOME');
-          }} 
-        />
-      )}
+  const [prefs, setPrefs] = useState(() => {
+    const defaults = { quality: 'auto', reduce: false, haptic: false }
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem('noicap_display')) } }
+    catch { return defaults }
+  })
+  useEffect(() => {
+    const low = prefs.quality === 'low' || (prefs.quality === 'auto' &&
+      (navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4))
+    const root = document.documentElement.dataset
+    root.quality = low ? 'low' : 'high'
+    root.motion = prefs.reduce ? 'off' : 'on'
+    root.haptic = prefs.haptic ? 'on' : 'off'
+    try { localStorage.setItem('noicap_display', JSON.stringify(prefs)) } catch { /* session only */ }
+  }, [prefs])
+  useEffect(() => pikachuAudio.bind(), [])
+  useEffect(() => {
+    if (screen === 'ADVENTURE') return
+    if (screen === 'HOME' || screen === 'DIFFICULTY') pikachuAudio.setPhase('menu')
+    pikachuAudio.setScene(screen === 'HOME' ? 'home' : screen === 'GAME_OVERLOAD' ? 'reactor' : 'garden')
+  }, [screen])
+  useEffect(() => {
+    pikachuAudio.setOverlay(Boolean(popup || showAuthModal || showSettingsModal))
+  }, [popup, showAuthModal, showSettingsModal])
+  const onMute = () => setIsMuted(pikachuAudio.toggleMute())
+  function go(to) {
+    setPopup('')
+    setScreen(to)
+  }
+  const onHome = () => go('HOME')
+  const onSettings = () => { pikachuAudio.playSound('click'); setShowSettingsModal(true) }
+  const close = () => { pikachuAudio.playSound('back'); setPopup('') }
+  const controls = { onHome, onSettings, account, notify }
+  return <div className="app-container">
+    <div key={screen} className={'screen ' + screen}>
+      {screen === 'HOME' && <HomeScreen go={go} account={account} muted={isMuted} onMute={onMute}
+        open={setPopup} onSettings={onSettings} onAccount={() => setShowAuthModal(true)} />}
+      {screen === 'DIFFICULTY' && <ClassicGame choose onHome={onHome} start={id => {
+        setDifficulty(id)
+        go('GAME_CLASSIC')
+      }} />}
+      {screen === 'GAME_CLASSIC' && <ClassicGame {...controls} difficulty={difficulty} />}
+      {screen === 'GAME_OVERLOAD' && <OverloadGame {...controls} />}
+      {screen === 'ADVENTURE' && <Suspense fallback={<div className="loading" role="status">Đang mở bản đồ…</div>}>
+        <Adventure onHome={onHome} onSettings={onSettings} />
+      </Suspense>}
     </div>
-  );
+    {screen === 'HOME' && notice && <div className="save-note" role="status">{notice}</div>}
+    {popup === 'RANK' && <Leaderboard onBack={close} account={account} />}
+    {popup === 'HELP' && <Instructions onBack={close} />}
+    {popup === 'MEDALS' && <Panel title="Bộ sưu tập" close={close}><Collection account={account} /></Panel>}
+    {showAuthModal && <AuthModal account={account} pending={authPending} initialError={authError}
+      onClose={() => { setShowAuthModal(false); setAuthError(null) }} />}
+    {showSettingsModal && <Settings muted={isMuted} onMute={onMute}
+      close={() => setShowSettingsModal(false)} prefs={prefs}
+      update={(key, value) => setPrefs(p => ({ ...p, [key]: value }))} />}
+  </div>
 }

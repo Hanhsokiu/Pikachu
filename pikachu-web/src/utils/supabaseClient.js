@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { readAuthReturn, returnUrl } from './authFlow';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -14,11 +15,18 @@ const isValidUrl = (url) => {
 };
 
 const canConnect = isValidUrl(supabaseUrl) && supabaseAnonKey.length > 10;
+const redirectTo = returnUrl(window.location.origin, import.meta.env.BASE_URL);
+const authReturn = readAuthReturn(window.location.href);
+if (authReturn) {
+  window.history.replaceState(window.history.state, '', authReturn.clean);
+}
 
 let supabase = null;
 if (canConnect) {
   try {
-    supabase = createClient(supabaseUrl, supabaseAnonKey);
+    supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { flowType: 'pkce', detectSessionInUrl: false }
+    });
   } catch (err) {
     console.warn('Supabase createClient failed:', err.message);
     supabase = null;
@@ -39,12 +47,56 @@ export const isOnline = () => {
 
 // --- AUTHENTICATION HELPERS ---
 
+// Consume a single-use code once, even when React StrictMode mounts twice.
+async function completeAuthReturn() {
+  if (!authReturn.code) return { error: { code: authReturn.cancelled ? 'access_denied' : 'invalid_return' } };
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(authReturn.code);
+    return { error };
+  } catch {
+    return { error: { code: 'network' } };
+  }
+}
+
+export const authResult = supabase && authReturn ? completeAuthReturn() : null;
+
+export async function googleEnabled() {
+  if (!supabase) throw new Error('Offline');
+  // The OAuth endpoint otherwise sends players to a raw JSON error page
+  // when Google is disabled in the project's provider settings.
+  const response = await fetch(new URL('/auth/v1/settings', supabaseUrl), {
+    headers: { apikey: supabaseAnonKey },
+    signal: AbortSignal.timeout(10000),
+    cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('Auth unavailable');
+  const settings = await response.json();
+  return settings.external?.google === true;
+}
+
+export async function signInWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, queryParams: { prompt: 'select_account' } }
+  });
+  if (error) throw error;
+}
+
+export async function sendSignInLink(email) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: redirectTo, shouldCreateUser: true }
+  });
+  if (error) throw error;
+}
+
 export const signUpUser = async (email, password, displayName) => {
   if (!isOnline()) throw new Error("Offline Mode: Không có kết nối mạng.");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: redirectTo,
       data: {
         display_name: displayName
       }
@@ -86,7 +138,7 @@ export const onAuthChange = (callback) => {
 
 // --- LEADERBOARD HELPERS ---
 
-export const fetchOnlineLeaderboard = async (category) => {
+export const fetchOnlineLeaderboard = async (category, signal) => {
   if (!isOnline()) return [];
   try {
     const { data, error } = await supabase
@@ -95,12 +147,13 @@ export const fetchOnlineLeaderboard = async (category) => {
       .eq('category', category)
       .order('score', { ascending: false })
       .order('elapsed_time', { ascending: true })
-      .limit(100);
+      .limit(100)
+      .abortSignal(signal);
     if (error) throw error;
     return data;
   } catch (err) {
-    console.error("Lỗi tải bảng xếp hạng online:", err);
-    return [];
+    if (!signal?.aborted) console.warn('Không thể tải bảng xếp hạng.');
+    return null;
   }
 };
 
@@ -131,53 +184,58 @@ export const ALL_ACHIEVEMENTS = [
   { id: 'first_win', name: 'Người Mới Bắt Đầu', desc: 'Thắng một ván chơi Classic bất kỳ.', icon: '🏆' },
   { id: 'combo_5', name: 'Chiến Thần Tốc Độ', desc: 'Đạt Combo x5 trong chế độ Overload.', icon: '⚡' },
   { id: 'survive_120', name: 'Kẻ Sống Sót', desc: 'Sinh tồn được 120 giây trong Overload.', icon: '🛡️' },
-  { id: 'score_500', name: 'Vua Pikachu', desc: 'Đạt trên 500 điểm ở chế độ bất kỳ.', icon: '👑' },
+  { id: 'score_500', name: 'Vua Nối Cặp', desc: 'Đạt 500 điểm ở Cổ điển hoặc Overload.', icon: '👑' },
   { id: 'cleanse_all', name: 'Kẻ Dọn Dẹp', desc: 'Dọn sạch toàn bộ bàn cờ trong Overload.', icon: '🧹' }
 ];
 
-export const getLocalAchievements = () => {
+// Old device-level data stays with the guest. Never import another account's cache.
+const achievementKey = userId => userId ? 'pikachu_achievements:' + userId : 'pikachu_achievements';
+
+export const getLocalAchievements = (userId) => {
   try {
-    const saved = localStorage.getItem('pikachu_achievements');
-    return saved ? JSON.parse(saved) : [];
+    const saved = JSON.parse(localStorage.getItem(achievementKey(userId)));
+    return Array.isArray(saved) ? ALL_ACHIEVEMENTS.filter(a => saved.includes(a.id)).map(a => a.id) : [];
   } catch (e) {
     return [];
   }
 };
 
-export const saveLocalAchievements = (list) => {
-  localStorage.setItem('pikachu_achievements', JSON.stringify(list));
+export const saveLocalAchievements = (list, userId) => {
+  try {
+    localStorage.setItem(achievementKey(userId), JSON.stringify(list));
+  } catch {
+    // The remote write can still succeed if device storage is full.
+  }
 };
 
-export const fetchAchievements = async () => {
-  const localList = getLocalAchievements();
-  if (!isOnline()) {
+export const fetchAchievements = async (userId) => {
+  const localList = getLocalAchievements(userId);
+  if (!isOnline() || !userId) {
     return localList;
   }
   
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return localList;
-
     const { data, error } = await supabase
       .from('user_achievements')
-      .select('achievement_id');
+      .select('achievement_id')
+      .eq('user_id', userId);
       
     if (error) throw error;
     
     const onlineIds = data.map(item => item.achievement_id);
     // Trộn lẫn thành tựu cục bộ và online để đồng bộ hóa
-    const merged = Array.from(new Set([...localList, ...onlineIds]));
+    const merged = Array.from(new Set([...getLocalAchievements(userId), ...onlineIds]));
+    saveLocalAchievements(merged, userId);
     
     // Nếu có thành tựu local chưa được đẩy lên, đồng bộ hóa lên database
     const toSync = localList.filter(id => !onlineIds.includes(id));
     for (const id of toSync) {
       await supabase
         .from('user_achievements')
-        .insert({ user_id: user.id, achievement_id: id })
+        .insert({ user_id: userId, achievement_id: id })
         .maybeSingle(); // Bỏ qua nếu đã tồn tại
     }
     
-    saveLocalAchievements(merged);
     return merged;
   } catch (err) {
     console.error("Lỗi đồng bộ thành tựu:", err);
@@ -186,25 +244,20 @@ export const fetchAchievements = async () => {
 };
 
 export const unlockAchievement = async (achievementId) => {
+  const session = isOnline() ? (await supabase.auth.getSession()).data.session : null;
+  const userId = session?.user.id;
   // 1. Cập nhật cục bộ
-  const localList = getLocalAchievements();
+  const localList = getLocalAchievements(userId);
   if (localList.includes(achievementId)) return false; // Đã mở khóa trước đó
   
   const newList = [...localList, achievementId];
-  saveLocalAchievements(newList);
+  saveLocalAchievements(newList, userId);
   
   // 2. Cập nhật online nếu đã đăng nhập
-  if (isOnline()) {
+  if (userId) {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase
-          .from('user_achievements')
-          .insert({
-            user_id: user.id,
-            achievement_id: achievementId
-          });
-      }
+      await supabase.from('user_achievements')
+        .insert({ user_id: userId, achievement_id: achievementId });
     } catch (err) {
       console.error("Lỗi lưu thành tựu online:", err);
     }

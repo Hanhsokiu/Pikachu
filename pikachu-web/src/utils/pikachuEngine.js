@@ -264,7 +264,7 @@ export function getInfectedClustersCount(matrix, specialType, row, col) {
   return count;
 }
 
-export function spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col) {
+export function spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col, now = Date.now()) {
   const dr = [-1, 1, 0, 0];
   const dc = [0, 0, -1, 1];
   for (let i = 0; i < 4; i++) {
@@ -273,7 +273,7 @@ export function spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, ro
     if (nr >= 1 && nr < row - 1 && nc >= 1 && nc < col - 1) {
       if (matrix[nr][nc] !== 0 && specialType[nr][nc] === 0 && tempSpecial[nr][nc] === 0) {
         tempSpecial[nr][nc] = 5;
-        spawnTime[nr][nc] = Date.now();
+        spawnTime[nr][nc] = now;
       }
     }
   }
@@ -288,9 +288,9 @@ export function decayTiles(
   spawnCount,
   infectionState,
   row,
-  col
+  col,
+  now = Date.now()
 ) {
-  const now = Date.now();
   const tempSpecial = specialType.map(r => [...r]);
 
   for (let r = 1; r < row - 1; r++) {
@@ -303,12 +303,12 @@ export function decayTiles(
             tempSpecial[r][c] = 4;
             spawnTime[r][c] = now;
           } else if (age > 0 && age % spreadInterval === 0) {
-            spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col);
+            spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col, now);
           }
         } else if (type === 4) {
           const age = Math.floor((now - spawnTime[r][c]) / 1000);
           if (age > 0 && age % spreadInterval === 0) {
-            spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col);
+            spreadFrom(matrix, specialType, spawnTime, r, c, tempSpecial, row, col, now);
           }
         }
       }
@@ -331,7 +331,7 @@ export function decayTiles(
     if (nextInfectionStartTime === 0) {
       nextInfectionStartTime = now + 10000;
     } else if (now >= nextInfectionStartTime) {
-      spawnNewInfection(matrix, specialType, spawnTime, spawnCount, row, col);
+      spawnNewInfection(matrix, specialType, spawnTime, spawnCount, row, col, now);
       nextInfectionStartTime = 0;
     }
   } else if (infectedClustersCount < spawnCount) {
@@ -339,7 +339,7 @@ export function decayTiles(
     if (nextInfectionReplenishTime === 0) {
       nextInfectionReplenishTime = now + 10000;
     } else if (now >= nextInfectionReplenishTime) {
-      spawnNewInfection(matrix, specialType, spawnTime, spawnCount - infectedClustersCount, row, col);
+      spawnNewInfection(matrix, specialType, spawnTime, spawnCount - infectedClustersCount, row, col, now);
       nextInfectionReplenishTime = 0;
     }
   } else {
@@ -353,7 +353,7 @@ export function decayTiles(
   };
 }
 
-export function spawnNewInfection(matrix, specialType, spawnTime, count, row, col) {
+export function spawnNewInfection(matrix, specialType, spawnTime, count, row, col, now = Date.now()) {
   const dr = [-1, 1, 0, 0];
   const dc = [0, 0, -1, 1];
 
@@ -389,7 +389,7 @@ export function spawnNewInfection(matrix, specialType, spawnTime, count, row, co
       const index = Math.floor(Math.random() * candidates.length);
       const p = candidates[index];
       specialType[p.r][p.c] = 5;
-      spawnTime[p.r][p.c] = Date.now();
+      spawnTime[p.r][p.c] = now;
     } else {
       break;
     }
