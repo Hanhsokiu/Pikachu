@@ -4,7 +4,7 @@ import { accountName, authErrorMessage } from '../utils/authFlow'
 import { cleanPlayerName, nameError, playerName } from '../utils/playerName'
 import {
   isOnline, signUpUser, signInUser, signOutUser, signInWithGoogle, googleEnabled,
-  sendSignInLink, getLocalAchievements, renamePlayer,
+  sendSignInLink, getLocalAchievements, playerNickname,
 } from '../utils/supabaseClient'
 
 import { Collection } from './Collection'
@@ -111,6 +111,7 @@ function Login({ initialError }) {
       {register && <input className="auth-input" type="text" name="nickname" autoComplete="nickname"
         required maxLength={80} placeholder="Tên công khai trên bảng điểm (tối đa 20 ký tự)" aria-label="Tên hiển thị"
         value={name} onChange={e => setName(e.target.value)} />}
+      {register && <p className="auth-method-note">Tên người chơi phải là duy nhất. Tên được giữ khi bạn đăng nhập lần đầu.</p>}
       <input type="email" name="email" autoComplete="email" required className="auth-input"
         placeholder="Địa chỉ email" aria-label="Địa chỉ email" value={email} onChange={e => setEmail(e.target.value)} />
       {!link && <input type="password" name="password" required minLength={register ? 6 : undefined}
@@ -130,7 +131,7 @@ function Login({ initialError }) {
   </>
 }
 
-function PlayerNameEditor({account, saving, setSaving}) {
+function PlayerNameEditor({account, saving, setSaving, onRenamed}) {
   const [draft,setDraft]=useState(null)
   const [message,notify]=useState('')
   const current=playerName(account)
@@ -143,17 +144,19 @@ function PlayerNameEditor({account, saving, setSaving}) {
     setSaving(true)
     fail('')
     try {
-      await renamePlayer(value)
+      onRenamed(await playerNickname(value))
       setDraft(null)
       notify('Đã đổi tên trên hồ sơ và bảng điểm trực tuyến.')
     } catch(error) {
-      fail(error?.status===429?'Bạn đổi tên quá nhanh. Hãy thử lại sau.':'Chưa lưu được tên. Kiểm tra mạng rồi thử lại.')
+      fail(['name_taken','invalid_name'].includes(error?.code) ? authErrorMessage(error) :
+        error?.status===429?'Bạn đổi tên quá nhanh. Hãy thử lại sau.':'Chưa lưu được tên. Kiểm tra mạng rồi thử lại.')
     } finally {
       setSaving(false)
     }
   }
   return <section className="nickname-card">
     <small>Tên trên bảng xếp hạng</small>
+    {account.temporaryName && <p role="status">Tên trước đây bị trùng. Bạn có thể đổi tên tạm này miễn phí.</p>}
     {draft===null?<div><strong>{current}</strong><button onClick={()=>{
       notify('')
       setDraft(current)
@@ -162,7 +165,7 @@ function PlayerNameEditor({account, saving, setSaving}) {
       <input type="text" id="nickname" value={draft} autoFocus autoComplete="nickname" maxLength={80}
         onFocus={e=>e.target.select()} disabled={saving} aria-invalid={!!issue}
         onChange={e=>{fail('');setDraft(e.target.value)}}/>
-      <p>Tên này hiển thị công khai cho cả những ván đã xác thực. Điểm và thứ hạng được giữ nguyên.</p>
+      <p>Tên công khai không phân biệt chữ hoa hoặc chữ thường. Sau khi đổi, người khác có thể dùng tên cũ. Điểm và thứ hạng được giữ nguyên.</p>
       {(issue||failure)&&<p role="alert" className="auth-error">{issue||failure}</p>}
       <div><button type="button" disabled={saving} onClick={()=>{setDraft(null);fail('')}}>Hủy</button>
         <button type="submit" className="ui-action" disabled={!!issue||saving||current===value}>{saving?'Đang lưu…':'Lưu tên'}</button></div>
@@ -171,7 +174,7 @@ function PlayerNameEditor({account, saving, setSaving}) {
   </section>
 }
 
-export default function AuthModal({ account, pending, initialError, onClose }) {
+export default function AuthModal({ account, pending, initialError, onClose, onRenamed }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const [saving,setSaving]=useState(false)
   const [error, setError] = useState('')
@@ -190,7 +193,7 @@ export default function AuthModal({ account, pending, initialError, onClose }) {
     {!isOnline() ? <Collection /> : pending ? <p role="status">Đang xác nhận…</p> : account ? <>
       <div className="identity"><span><Face face={4} /></span>
         <p><strong>{accountName(account)}</strong><br />{account.email}</p></div>
-      <PlayerNameEditor key={'nickname-'+account.id} account={account} saving={saving} setSaving={setSaving}/>
+      <PlayerNameEditor key={'nickname-'+account.id} account={account} saving={saving} setSaving={setSaving} onRenamed={onRenamed}/>
       <Collection key={account.id} account={account} />
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="auth-btn-primary auth-logout" onClick={logout} disabled={loggingOut||saving}>Đăng xuất</button>

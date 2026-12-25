@@ -3,13 +3,13 @@ export const playerNameLimit = 20
 
 export function cleanPlayerName(value) {
   if (typeof value !== 'string') return ''
-  return value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/gu,' ').trim()
+  return value.normalize('NFC').replace(/[\p{Cf}\uFE00-\uFE0F]/gu,'').replace(/[\s\p{Cc}]+/gu,' ').trim()
 }
 
 export function nameError(value) {
   const name = cleanPlayerName(value)
   if (!/[\p{L}\p{N}]/u.test(name)) return 'Tên cần có ít nhất một chữ cái hoặc chữ số.'
-  if (/[@＠|]/u.test(name)) return 'Hãy dùng biệt danh, không dùng địa chỉ email hoặc ký tự |.'
+  if (/[@|]/u.test(name.normalize('NFKC'))) return 'Hãy dùng biệt danh, không dùng địa chỉ email hoặc ký tự |.'
   if ([...name].length > playerNameLimit) return 'Tên người chơi tối đa 20 ký tự.'
   return ''
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import '@fontsource-variable/nunito';
 import './adventure/adventure.css';
 import './App.css';
@@ -15,7 +15,7 @@ import ClassicGame from './components/ClassicGame';
 import OverloadGame from './components/OverloadGame';
 import AuthModal from './components/AuthModal';
 import HomeScreen from './components/HomeScreen';
-import { authResult, onAuthChange, isOnline } from './utils/supabaseClient';
+import { authResult, onAuthChange, isOnline, playerNickname } from './utils/supabaseClient';
 
 const Adventure = lazy(() => import('./adventure/Adventure'));
 const Instructions = lazy(() => import('./components/Instructions'))
@@ -32,7 +32,39 @@ export default function App() {
   return <Session key={account?.id||'guest'} account={account}/>
 }
 
-function Session({account}) {
+function Session({account:user}) {
+  const [nickname,setNickname]=useState(null)
+  const revision=useRef(0)
+  const uid=user?.id
+  useEffect(()=>{
+    if(!uid) return
+    let active=true
+    async function refresh(){
+      if(document.hidden) return
+      const version=++revision.current
+      try {
+        const next=await playerNickname()
+        if(active && version===revision.current) setNickname(prev=>
+          prev?.name===next.name && prev?.temporary===next.temporary ? prev : next)
+      } catch { /* Keep the game playable while disconnected. */ }
+    }
+    refresh()
+    window.addEventListener('online',refresh)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{
+      active=false
+      window.removeEventListener('online',refresh)
+      document.removeEventListener('visibilitychange',refresh)
+    }
+  },[uid])
+  const account=useMemo(()=>user && nickname ? {
+    ...user, temporaryName:nickname.temporary,
+    user_metadata:{...user.user_metadata,display_name:nickname.name},
+  } : user,[user,nickname])
+  function renamed(next){
+    revision.current++
+    setNickname(next)
+  }
   const player=useProfile(account?.id)
   const {equipped}=player.info
   const [room,setRoom]=useState(null)
@@ -121,7 +153,7 @@ function Session({account}) {
     {['RANK','HELP'].includes(popup) && <Suspense fallback={<div className="save-note" role="status">Đang mở…</div>}>
       {popup === 'RANK' ? <Leaderboard onBack={close} account={account} /> : <Instructions onBack={close} />}
     </Suspense>}
-    {showAuthModal && <AuthModal account={account} pending={authPending} initialError={authError}
+    {showAuthModal && <AuthModal account={account} onRenamed={renamed} pending={authPending} initialError={authError}
       onClose={() => { setShowAuthModal(false); setAuthError(null) }} />}
     {showSettingsModal && <Settings muted={isMuted} onMute={onMute}
       close={() => setShowSettingsModal(false)} prefs={prefs}

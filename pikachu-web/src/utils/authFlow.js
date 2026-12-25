@@ -20,6 +20,8 @@ export function readAuthReturn(href) {
 
 export function authErrorMessage(error) {
   switch (error?.code) {
+    case 'name_taken': return 'Tên này đã có người sử dụng. Hãy chọn tên khác.'
+    case 'invalid_name': return 'Tên chưa hợp lệ. Hãy chọn tên khác, tối đa 20 ký tự.'
     case 'invalid_credentials': return 'Email hoặc mật khẩu chưa đúng.'
     case 'email_not_confirmed': return 'Hãy mở thư xác nhận trong hộp thư của bạn trước khi đăng nhập.'
     case 'email_address_not_authorized': return 'Game chưa được cấu hình để gửi thư đến địa chỉ này.'

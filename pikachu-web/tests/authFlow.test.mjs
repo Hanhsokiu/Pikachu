@@ -7,6 +7,8 @@ test('Public nicknames normalize Vietnamese, enforce the score limit and keep OA
   const user={id:'abcde-123',email:'mail@example.invalid',user_metadata:{full_name:'Personal Name'}}
   assert.equal(playerName(user),'Người chơi abcde')
   assert.equal(cleanPlayerName('  Mèo    Mướp  '.normalize('NFD')),'Mèo Mướp')
+  assert.equal(cleanPlayerName('Mè\u200bo  Mướp'),'Mèo Mướp')
+  assert.match(authErrorMessage({code:'name_taken'}),/đã có người sử dụng/)
   for(const invalid of ['   ','\u200b','a'.repeat(21),'a|b',user.email]) assert(nameError(invalid))
   assert.equal(nameError('Ánh Trăng 🌙'),'')
   user.user_metadata.display_name='  Ánh  Trăng 🌙 '

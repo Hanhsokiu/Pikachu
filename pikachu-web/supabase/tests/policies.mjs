@@ -75,4 +75,40 @@ for (const [nickname,want] of [['Lá  Xanh','Lá Xanh'],['Sao Đêm','Sao Đêm'
   await assert.rejects(query('select * from auth.users'))
 }
 console.log('PASS public nickname changes, same rank and scores, private profile')
+await db.exec(`reset role; alter table auth.users add column created_at timestamptz default now();
+  update auth.users set raw_user_meta_data='{"display_name":"Lá  Xanh"}' where id='${a}';
+  update auth.users set raw_user_meta_data='{"display_name":" LÁ XANH "}',created_at=now()-interval '1 day' where id='${c}'`)
+await db.exec(fs.readFileSync(new URL('../migrations/202612250004_unique_player_names.sql',import.meta.url),'utf8'))
+const nickname=async (name=null)=>(await db.query('select my_player_name($1::text) as result',[name])).rows[0].result
+await login(c)
+assert.equal((await nickname()).temporary,true)
+await assert.rejects(query('select * from public.player_names'))
+for (const attempt of ['LÁ XANH','  lá    Xanh  ','La\u0301 Xanh','Lá X\u200banh','Ｌá Xanh']) {
+  assert.equal((await nickname(attempt)).error,'name_taken')
+}
+assert.equal((await nickname('test@example.com')).error,'invalid_name')
+assert.equal((await nickname()).temporary,true)
+await login(a)
+assert.equal((await nickname()).name,'Lá Xanh')
+assert.equal((await nickname('LÁ XANH')).name,'LÁ XANH')
+assert.equal((await nickname('Hoa Nắng')).name,'Hoa Nắng')
+await login(c)
+assert.deepEqual(await nickname('Lá Xanh'),{name:'Lá Xanh',temporary:false})
+await db.exec('set role anon')
+await assert.rejects(nickname('Test'))
+assert.equal((await query("select player_name_available(' HOA  NẮNG ') as ok"))[0].ok,false)
+assert.equal((await board()).find(row=>row.user_id===a).player_name,'Hoa Nắng')
+assert.deepEqual((await board()).map(({user_id,score})=>[user_id,score]),original.map(({user_id,score})=>[user_id,score]))
+await db.exec(`reset role; update auth.users set raw_user_meta_data='{"display_name":"Lá Xanh"}' where id='${a}';
+  with t as (insert into rank_tickets(user_id,config) values('${a}','{}') returning id)
+    insert into verified_scores(ticket,user_id,player_name,category,score,elapsed_ms,played_at)
+    select id,'${a}','Lá Xanh','classic_easy',180,10000,now() from t`)
+assert.equal((await query("select player_name from verified_scores where category='classic_easy'"))[0].player_name,'Hoa Nắng')
+const d='44444444-4444-4444-8444-444444444444'
+await db.exec(`insert into auth.users(id,raw_user_meta_data) values('${d}','{"display_name":"HOA NẮNG"}')`)
+await login(d)
+assert.equal((await nickname()).temporary,true)
+await db.exec(`reset role;delete from auth.users where id='${d}'`)
+assert.equal((await query("select count(*)::int as n from player_names"))[0].n,3)
+console.log('PASS unique names, migration priority, canonicalization, rename, release and isolation')
 await db.close()

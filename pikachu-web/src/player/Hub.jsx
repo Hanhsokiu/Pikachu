@@ -132,6 +132,7 @@ function Profile({ account, signIn }) {
           <div>
             <h3>{account ? accountName(account) : 'Người chơi khách'}</h3>Cấp {level} · {title}
             {account && <p className="public-name">Tên trên bảng điểm · {playerName(account)}</p>}
+            {account?.temporaryName && <p>Tên cũ bị trùng. Chọn Quản lý tài khoản để đặt tên mới.</p>}
           </div>
         </div>
         <progress value={level === 100 ? 400 : xp % 400} max='400' aria-label='Kinh nghiệm' />

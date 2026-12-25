@@ -91,16 +91,23 @@ export async function sendSignInLink(email) {
   if (error) throw error;
 }
 
-export async function renamePlayer(name) {
-  if (!supabase || nameError(name)) throw Error('Invalid name or offline')
-  const display_name = cleanPlayerName(name)
-  const { data, error } = await supabase.auth.updateUser({ data: { display_name } })
+export async function playerNickname(name = null) {
+  if (!supabase || (name !== null && nameError(name))) throw Error('Invalid name or offline')
+  const { data, error } = await supabase.rpc('my_player_name', {
+    desired: name === null ? null : cleanPlayerName(name),
+  }).abortSignal(AbortSignal.timeout(8000))
   if (error) throw error
-  if (data.user?.user_metadata?.display_name !== display_name) throw Error('Name not saved')
+  if (data?.error) throw Object.assign(Error(data.error), {code:data.error})
+  if (!data?.name) throw Error('No nickname')
+  return data
 }
 
 export const signUpUser = async (email, password, displayName) => {
   if (!isOnline()) throw new Error("Offline Mode: Không có kết nối mạng.");
+  const check = await supabase.rpc('player_name_available', { desired: displayName })
+    .abortSignal(AbortSignal.timeout(8000))
+  if (check.error) throw check.error
+  if (!check.data) throw Object.assign(Error('Name taken'), {code:'name_taken'})
   const { data, error } = await supabase.auth.signUp({
     email,
     password,

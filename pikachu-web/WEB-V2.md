@@ -39,6 +39,8 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 ## Thiết kế và giới hạn
 
+- [Tên người chơi duy nhất](supabase/migrations/202612250004_unique_player_names.sql) được quản lý trong bảng riêng theo ID tài khoản. Đăng ký kiểm tra tên trước khi gửi email. Máy chủ giữ tên khi tài khoản đăng nhập lần đầu hoặc gửi điểm đã xác thực. Nếu hai tài khoản cùng xin một tên, chỉ một tài khoản giữ được tên đó. Khi khởi tạo, tài khoản bị trùng nhận hậu tố tạm và có thể đổi miễn phí. Ưu tiên giữ tên cho tài khoản có điểm xác thực, sau đó đến tài khoản tạo trước. Tên cũ có thể được người khác sử dụng sau khi đổi.
+
 - Đổi tên công khai tại **Hồ sơ → Quản lý tài khoản → Đổi tên**. Tên dài tối đa 20 ký tự. Hàm `rank` lấy biệt danh đã lưu trong tài khoản. [Migration tên người chơi](supabase/migrations/202612250003_player_names.sql) đã áp dụng ngày 25/12/2026. Bảng trực tuyến hiển thị tên mới cho cả kỷ lục cũ đã xác thực, vẫn tính hạng theo tài khoản. Bảng trên máy và kho Điểm cũ giữ nguyên. Người chơi chưa đặt biệt danh có tên tạm, không tự công khai email hay tên thật từ Google.
 
 - Mục **Hướng dẫn** có ba ví dụ đường nối tương tác, hình minh họa theo từng luật và thẻ Chơi nhanh cho Zen, Blitz, Thử thách ngày và Solo Online.
