@@ -4,7 +4,7 @@ import { useDuel } from '../player/useDuel'
 import { DuelMeter, DuelOverlay } from './Duel'
 import { choices, powers, upgrade } from '../utils/rounds'
 import { memo, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { accountName } from '../utils/authFlow'
+import { playerName } from '../utils/playerName'
 import { addLeaderboardEntry, leaderboardNameExists } from '../utils/leaderboardUtils'
 import { unlockAchievement, ALL_ACHIEVEMENTS } from '../utils/supabaseClient'
 import { pikachuAudio } from '../utils/pikachuAudio'
@@ -76,7 +76,7 @@ function Board({ g, effects, pick, deck }) {
 }
 
 function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank }) {
-  const [name, setName] = useState(() => account ? accountName(account).slice(0,15) : '')
+  const [name, setName] = useState(() => account ? playerName(account) : '')
   const [error, setError] = useState('')
   const paused = g.status === 'pause'
   const won = g.status === 'won'
@@ -107,7 +107,7 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
       <button className="ui-action" onClick={play}><Glyph name="play"/> Tiếp tục</button>
       <button className="ui-action subtle" onClick={onSettings}><Glyph name="gear"/> Cài đặt</button>
     </> : (won || g.overload || g.difficulty==='blitz') && g.difficulty!=='duel' && g.difficulty!=='daily' && g.difficulty!=='zen' && <form onSubmit={save}>
-      <input aria-label="Tên người chơi" value={name} maxLength={15} placeholder="Tên trên bảng xếp hạng"
+      <input aria-label="Tên lưu trên máy" value={name} maxLength={20} placeholder="Tên lưu trên máy"
         onChange={e => { setName(e.target.value); setError('') }} />
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="ui-action">Lưu điểm trên máy</button>
@@ -238,7 +238,7 @@ export default function MatchGame({ difficulty, ...controls }) {
       if (account&&!zen&&(win||next.overload||blitz)) {
         setRank('Đang xác thực điểm…')
         submit(account,ticket.current,log.current,at-next.start).then(data=>{
-          if (id===runId.current) setRank(data?'Đã xác thực điểm trực tuyến':'Chưa xác thực được điểm. Kết quả vẫn lưu trên máy.')
+          if (id===runId.current) setRank(data?'Đã lưu điểm trực tuyến · '+playerName(account):'Chưa xác thực được điểm. Kết quả vẫn lưu trên máy.')
         })
       }
       pikachuAudio.result(next.status === 'won')

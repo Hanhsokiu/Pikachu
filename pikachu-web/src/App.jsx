@@ -11,8 +11,6 @@ import MatchGame from './components/MatchGame'
 import { installLens } from './components/lens'
 import { Panel, Settings } from './components/Ui';
 import { pikachuAudio } from './utils/pikachuAudio';
-import Instructions from './components/Instructions';
-import Leaderboard from './components/Leaderboard';
 import ClassicGame from './components/ClassicGame';
 import OverloadGame from './components/OverloadGame';
 import AuthModal from './components/AuthModal';
@@ -20,6 +18,8 @@ import HomeScreen from './components/HomeScreen';
 import { authResult, onAuthChange, isOnline } from './utils/supabaseClient';
 
 const Adventure = lazy(() => import('./adventure/Adventure'));
+const Instructions = lazy(() => import('./components/Instructions'))
+const Leaderboard = lazy(() => import('./components/Leaderboard'))
 
 export default function App() {
   const [account, setAccount] = useState(undefined)
@@ -118,8 +118,9 @@ function Session({account}) {
     {screen === 'HOME' && notice && <div className="save-note" role="status">{notice}</div>}
     {['profile','quests','shop','medals'].includes(popup)&&<Hub initial={popup} account={account} close={close} signIn={()=>{setPopup('');setShowAuthModal(true)}}/>}
     {['REACTOR','arcade','daily','match'].includes(popup)&&<Arcade type={popup} close={close} account={account} start={(mode,duel)=>{setRoom(duel);go(mode)}}/>}
-    {popup === 'RANK' && <Leaderboard onBack={close} account={account} />}
-    {popup === 'HELP' && <Instructions onBack={close} />}
+    {['RANK','HELP'].includes(popup) && <Suspense fallback={<div className="save-note" role="status">Đang mở…</div>}>
+      {popup === 'RANK' ? <Leaderboard onBack={close} account={account} /> : <Instructions onBack={close} />}
+    </Suspense>}
     {showAuthModal && <AuthModal account={account} pending={authPending} initialError={authError}
       onClose={() => { setShowAuthModal(false); setAuthError(null) }} />}
     {showSettingsModal && <Settings muted={isMuted} onMute={onMute}

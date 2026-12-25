@@ -39,6 +39,10 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 ## Thiết kế và giới hạn
 
+- Đổi tên công khai tại **Hồ sơ → Quản lý tài khoản → Đổi tên**. Tên dài tối đa 20 ký tự. Hàm `rank` lấy biệt danh đã lưu trong tài khoản. [Migration tên người chơi](supabase/migrations/202612250003_player_names.sql) đã áp dụng ngày 25/12/2026. Bảng trực tuyến hiển thị tên mới cho cả kỷ lục cũ đã xác thực, vẫn tính hạng theo tài khoản. Bảng trên máy và kho Điểm cũ giữ nguyên. Người chơi chưa đặt biệt danh có tên tạm, không tự công khai email hay tên thật từ Google.
+
+- Mục **Hướng dẫn** có ba ví dụ đường nối tương tác, hình minh họa theo từng luật và thẻ Chơi nhanh cho Zen, Blitz, Thử thách ngày và Solo Online.
+
 - Hồ sơ lưu theo tài khoản hoặc khách. Khi có mạng, so sánh revision rồi hợp nhất kỷ lục từng màn, lịch sử theo ID, quà theo ngày và vật phẩm. Bản lưu ván mới nhất được ưu tiên. Ngoại hình và vàng dùng dữ liệu cá nhân có thể thay đổi trên thiết bị. Không dùng làm tiền thật. Dữ liệu một hồ sơ có giới hạn 4 MB trên máy chủ và cần thêm cơ chế lưu trữ lịch sử dài hạn trước khi đạt mốc này.
 - Điểm trực tuyến nằm riêng. Hàm rank kiểm tra tài khoản, phiếu ván, luật, thời gian và phát lại các thao tác. Điểm khai báo từ trình duyệt không được dùng. Không có phòng chống bot toàn diện. Phiếu hết hạn sau một ngày. Giới hạn xác thực là 2.500 thao tác và một giờ chơi. Nên lên lịch dọn phiếu hết hạn chưa có điểm nếu lượng người chơi tăng.
 - Solo Online dùng [migration phòng đấu](supabase/migrations/202612250002_duels.sql) và hàm `rank` cập nhật cùng ngày 25/12/2026. Đã áp dụng trên dự án chính. Các phòng mới dùng bảng `duels` có Realtime, chỉ thành viên đọc được. Máy khách kiểm tra lại sau mỗi 2,4 giây nếu trận còn diễn ra.

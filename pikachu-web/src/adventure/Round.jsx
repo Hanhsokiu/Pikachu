@@ -1,4 +1,5 @@
 import { begin,submit } from '../player/online'
+import { playerName } from '../utils/playerName'
 import { usePlayer } from '../player/usePlayer'
 import { useState, useCallback, useEffect, useEffectEvent, useReducer, useRef, useSyncExternalStore } from 'react'
 import { pikachuAudio } from '../utils/pikachuAudio'
@@ -118,7 +119,7 @@ export default function Round({ assist, level, variant, finish, checkpoint, resu
       if(account&&!g.assist&&!resume&&g.phase==='won'){
         setRank('Đang xác thực điểm…')
         submit(account,ticket.current,g.trace,Math.round(g.elapsed+g.matched*210))
-          .then(result=>setRank(result?'Đã xác thực điểm trực tuyến':'Chưa xác thực được điểm trực tuyến.'))
+          .then(result=>setRank(result?'Đã lưu điểm trực tuyến · '+playerName(account):'Chưa xác thực được điểm trực tuyến.'))
       }
       finish({id:g.runId,label:'Màn '+level.id,level:level.id,stars:rate(g),mode:'adventure',time:Math.floor(g.elapsed/1000),
         score:g.assist?0:g.score,assist:g.assist,combo:g.peak,pairs:g.matched,win:g.phase==='won',clean:g.hints===level.hints})

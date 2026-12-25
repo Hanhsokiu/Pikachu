@@ -10,7 +10,6 @@ export function useDuel(room, account, current, dispatch, rematch) {
   const [result,setResult]=useState(null)
   const connection=useRef(null)
   const id=account?.id
-  const name=account?.user_metadata?.display_name
   useEffect(()=>{
     if (!room) return
     let live=true, settled=false, loading=false, moving=false, sent=false
@@ -86,8 +85,7 @@ export function useDuel(room, account, current, dispatch, rematch) {
       if (sent || settled || !live) return
       sent=true
       try {
-        const row=await request({action:'duel',room:room.code,events,duration,
-          name:name || 'Người chơi '+id.slice(0,5)})
+        const row=await request({action:'duel',room:room.code,events,duration})
         if(live) {setProblem('');receive(row);read()}
       } catch {
         if(!live || settled) return
@@ -126,6 +124,6 @@ export function useDuel(room, account, current, dispatch, rematch) {
       document.removeEventListener('visibilitychange',read)
       pikachuAudio.intensity(0)
     }
-  },[room,id,dispatch,current,rematch,name])
+  },[room,id,dispatch,current,rematch])
   return {race,result,problem,connection}
 }

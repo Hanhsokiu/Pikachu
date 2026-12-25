@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { readAuthReturn, returnUrl } from './authFlow';
+import { cleanPlayerName, nameError } from './playerName'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -88,6 +89,14 @@ export async function sendSignInLink(email) {
     options: { emailRedirectTo: redirectTo, shouldCreateUser: true }
   });
   if (error) throw error;
+}
+
+export async function renamePlayer(name) {
+  if (!supabase || nameError(name)) throw Error('Invalid name or offline')
+  const display_name = cleanPlayerName(name)
+  const { data, error } = await supabase.auth.updateUser({ data: { display_name } })
+  if (error) throw error
+  if (data.user?.user_metadata?.display_name !== display_name) throw Error('Name not saved')
 }
 
 export const signUpUser = async (email, password, displayName) => {

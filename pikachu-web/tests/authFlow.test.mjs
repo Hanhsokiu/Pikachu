@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { accountName, authErrorMessage, readAuthReturn, returnUrl } from '../src/utils/authFlow.js'
+import { cleanPlayerName, nameError, playerName } from '../src/utils/playerName.js'
+
+test('Public nicknames normalize Vietnamese, enforce the score limit and keep OAuth identity private',()=>{
+  const user={id:'abcde-123',email:'mail@example.invalid',user_metadata:{full_name:'Personal Name'}}
+  assert.equal(playerName(user),'Người chơi abcde')
+  assert.equal(cleanPlayerName('  Mèo    Mướp  '.normalize('NFD')),'Mèo Mướp')
+  for(const invalid of ['   ','\u200b','a'.repeat(21),'a|b',user.email]) assert(nameError(invalid))
+  assert.equal(nameError('Ánh Trăng 🌙'),'')
+  user.user_metadata.display_name='  Ánh  Trăng 🌙 '
+  assert.equal(playerName(user),'Ánh Trăng 🌙')
+  user.user_metadata.display_name=user.email
+  assert.equal(playerName(user),'Người chơi abcde')
+})
 
 const site = 'http://127.0.0.1:5173'
 

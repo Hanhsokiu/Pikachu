@@ -6,6 +6,7 @@ import { clock, number } from '../utils/format'
 import { difficulties } from '../utils/rounds'
 import { Panel, Art } from './Ui'
 import { Face } from '../adventure/Parts'
+import { playerName } from '../utils/playerName'
 
 const tabs = [...difficulties, ...Object.entries({overload:'Overload',evolve:'Tiến hóa',daily:'Hôm nay',blitz:'Blitz',adventure:'Vượt ải',duel:'Đấu đôi'}).map(([category,name])=>({category,name}))]
 const legacyTabs = [
@@ -68,6 +69,7 @@ export default function Leaderboard({ onBack, account }) {
         <button key={id} aria-pressed={period===id} onClick={()=>{if(id!==period){setRemote(null);setPeriod(id)}}}>{label}</button>)}
       <button aria-pressed={friends} onClick={()=>{toggle(!friends);setRemote(null)}}>Bạn theo dõi</button>
     </div>}
+    {online&&!legacy&&account&&<p className="public-name">Tên của bạn · <b>{playerName(account)}</b></p>}
     {online&&!legacy&&<p>Chỉ tính điểm đã xác thực. Bấm ☆ để theo dõi bạn bè. Top 100 mỗi mùa nhận khung Quán quân khi sang mùa mới.</p>}
     {!list?.length ? <div className="no-rank" role="status"><Art id={3} />
       {list === null ? 'Đang tải kỷ lục…' : list === false ? 'Chưa thể tải bảng trực tuyến.' : 'Chưa có kỷ lục ở chế độ này.'}

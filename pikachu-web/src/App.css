@@ -160,11 +160,15 @@ h1,h2,h3,strong { font-weight:1000 }
 .achievement-item:not(.unlocked) .ui-art { filter:grayscale(1); opacity:.65 }
 .achievement-item.unlocked { background:#fff8da; border:2px solid #ffcd48 }
 .achievement-item span { display:flex; color:#7e8f9d; margin-right:.4em }
-.guide .example { display:flex; justify-content:center; align-items:center; padding:.45em; margin-bottom:.65em; background:linear-gradient(120deg,#185584,#009ca5); border-radius:1em }
-.example > span { display:grid;place-items:center;width:3.3em; aspect-ratio:1; border:3px solid #ffc62e; background:white; border-radius:.8em; box-shadow:0 0 10px #ffbb00 }
-.example i { width:28%; height:4px; background:white; box-shadow:0 0 6px 2px #ffda28; transform-origin:left; animation:link-demo 2.4s infinite }
 .guide section { animation:reveal .35s }
-.guide .ui-art { float:right }
+.nickname-card {padding:.8em 1em;background:#e2f6f2;border:1px solid #92d6cd;border-radius:1em;margin:.65em 0;font-weight:800}
+.nickname-card strong,.public-name {overflow-wrap:anywhere}
+.nickname-card>div,.nickname-card form>div,.nickname-card label {display:flex;justify-content:space-between;align-items:center;gap:.6em}
+.nickname-card button:not(.ui-action) {min-height:44px;flex:none;color:#006675;padding:.3em .85em;background:white;border-radius:1em;font-weight:900}
+.nickname-card form {margin-top:.5em}
+.nickname-card p {font-size:.92em}
+.nickname-card p[role=status] {color:#006456}
+.nickname-card .ui-action {flex:1;margin:0}
 .no-rank { display:grid; justify-items:center; gap:.6em; padding:2em 0 }
 .no-rank .ui-art { width:7em }
 .podium { display:flex; align-items:flex-end; margin:1em 0; gap:4px; text-align:center }
@@ -187,7 +191,6 @@ h1,h2,h3,strong { font-weight:1000 }
 @keyframes twinkle { 0%,100% { transform:scale(.25) rotate(-45deg);opacity:.2 } 48% { transform:scale(1.2) rotate(15deg); opacity:1 } }
 @keyframes hello { 0%,100% { opacity:0; scale:.85 } 15%,80% { opacity:1; scale:1 } }
 @keyframes confetti-drop { to { transform:translate(var(--slide),105dvh) rotate(620deg); opacity:.3 } }
-@keyframes link-demo { 0%,10% { transform:scaleX(0) } 40%,90% { transform:scaleX(1) } 100% { opacity:0 } }
 html[data-quality=low] :is(.atmos,.glints,.spark,.confetti) { display:none }
 html[data-quality=low] .ui-panel::backdrop { backdrop-filter:none }
 html[data-quality=low] .panorama,html[data-motion=off] .panorama { transform:none }

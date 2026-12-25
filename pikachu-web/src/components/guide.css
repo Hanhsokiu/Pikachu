@@ -1,0 +1,49 @@
+.guide .tabs button {min-width:0;font-size:.94em;min-height:44px}
+.guide article {display:grid;grid-template-columns:6.6em minmax(0,1fr);gap:.9em;padding:.94em 0;border-top:1px solid #dedbc6;align-items:start}
+.guide section {margin-top:.95em}
+.guide article h3 {margin:0 0 .22em;color:#006977}
+.guide .ui-panel-body p {line-height:1.45}
+.guide-link,.guide-pic {background:radial-gradient(ellipse at top,#167c86,#06435d);border-radius:1em;box-shadow:inset 0 0 0 2px #004b6122}
+.guide-link {display:flex;align-items:center;justify-content:space-evenly;padding:.55em .8em;gap:.8em;margin-bottom:.8em}
+.guide-paths {display:grid;gap:.28em;flex:1;max-width:7em}
+.guide-paths button {min-height:39px;border-radius:12px;color:#fff;background:#053854a1;font-weight:900}
+.guide-paths [aria-pressed=true] {background:linear-gradient(#fff699,#ffbd42);color:#603702;box-shadow:0 2px #aa6315}
+.guide-board {position:relative;width:66%;aspect-ratio:2;background:linear-gradient(#ffffff13 1px,transparent 1px),linear-gradient(90deg,#ffffff13 1px,transparent 1px);background-size:20% 33.33%;border:1px solid #ffffff29;border-radius:8px}
+.guide-board svg {position:absolute;inset:0;width:100%;height:100%}
+.guide-board path {fill:none;stroke:#fff79c;stroke-width:3;stroke-linejoin:round;stroke-dasharray:1;filter:drop-shadow(0 0 2px #ffb131);animation:guide-route 2.8s ease-in-out infinite}
+@keyframes guide-route {0%,8% {stroke-dashoffset:1} 52%,100% {stroke-dashoffset:0}}
+html[data-motion=off] .guide-board path {animation:none}
+@media(prefers-reduced-motion:reduce) {.guide-board path {animation:none}}
+.guide-board>span {position:absolute;width:16%;left:10%;transform:translate(-50%,-50%)}
+.guide-board>span:last-child {left:90%}
+.guide-board .block {left:50%;top:50%}
+.guide-board .demo-tile {width:100%;box-shadow:0 0 0 2px #ffdc60,0 0 12px #ffe150}
+.guide-board .block .demo-tile {box-shadow:0 2px #af985e}
+.guide-pic {display:flex;align-items:center;justify-content:center;color:white;aspect-ratio:1.48;gap:.32em;font-weight:1000;align-self:start}
+.guide-pic .adv-stars {font-size:1.48em}
+.guide-pic>.adv-icon,.guide-pic>.ui-icon {width:1.65em;height:1.65em}
+.guide-pic .ui-art {width:28%}
+.demo-tile {position:relative;display:grid;place-items:center;flex:none;width:38%;aspect-ratio:1;border-radius:21%;background:var(--surface,#fffbdf);box-shadow:inset 0 1px white,0 2px #bf9a58}
+.demo-tile b {position:absolute;right:-9%;top:-15%;background:var(--mark,#c35209);min-width:1.43em;padding:0 .15em;border-radius:2em;box-shadow:0 0 0 1px white;line-height:1.42;text-align:center;font-size:.83em;color:white}
+.demo-tile.ice {--surface:linear-gradient(135deg,#cefcff,#5fd9ff);--mark:#1060ba}
+.demo-tile.leaves {--surface:#b7ff85;--mark:#136144}
+.demo-tile.lamp {--surface:#ffbb79;--mark:#a90000}
+.demo-tile.bubble:after {content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #79efff;background:radial-gradient(ellipse at 25% 15%,white,transparent 23%),radial-gradient(#88f8ff29 46%,#00c8ffb0 67%,#bf88ff)}
+.demo-lens {background:#fff5c8;border:3px solid #ffe16f;border-radius:50%;width:48%;display:grid;place-items:center}
+.guide-pic.pic-map {gap:.12em}
+.guide-pic .map-dot {width:29%}
+.map-dot,.demo-dial {display:grid;place-items:center;width:1.85em;aspect-ratio:1;border-radius:50%;background:#ffe583;color:#7e4103;box-shadow:0 3px #be6a1c}
+.demo-dial {width:3.45em;color:white;background:radial-gradient(#073975 54%,transparent 55%),conic-gradient(#54fcd6 75%,#467297 75%);box-shadow:0 0 12px #66fff580}
+.demo-grid {width:40%;aspect-ratio:1;background:linear-gradient(#005a6c 2px,transparent 2px),linear-gradient(90deg,#005a6c 2px,transparent 2px),#ffdc6b;background-size:calc(100% / var(--side)) calc(100% / var(--side))}
+.pic-shuffle .demo-tile,.pic-duel .demo-tile {width:29%}
+.pic-zen>b,.pic-save>b {font-size:1.8em}
+.pic-dial,.pic-combo,.pic-wave,.pic-energy,.pic-special,.pic-danger,.pic-power {background:linear-gradient(145deg,#295293,#0c2254)}
+@media(max-width:420px) {
+  .guide .tabs {display:grid;grid-template-columns:1fr 1fr}
+  .guide .tabs button {min-height:38px}
+  .guide article {grid-template-columns:5.7em minmax(0,1fr);gap:.65em}
+  .guide-link {padding:.5em}
+  .guide-pic {aspect-ratio:1.28}
+  .guide-pic .adv-stars {font-size:1.22em}
+  .guide-pic>.adv-icon {width:1.24em}
+}

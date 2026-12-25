@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.107.0'
 import { validStart, verify, verifyDuel } from '../../../src/utils/verify.js'
+import { playerName } from '../../../src/utils/playerName.js'
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -31,7 +32,7 @@ Deno.serve(async (req: Request) => {
       const result = verifyDuel(room.seed, body.events, body.duration)
       const { data, error } = await db.rpc('duel_submit', {
         room_code: body.room, player: user.id, pairs: result.pairs, points: result.score,
-        player_label: String(body.name || '').trim().slice(0, 20) || 'Người chơi', ms: body.duration,
+        player_label: playerName(user), ms: body.duration,
       })
       if (error) throw error
       return reply(data)
@@ -75,7 +76,7 @@ Deno.serve(async (req: Request) => {
       if (!r || elapsed < duration - 1000 || elapsed > 125000) throw Error()
       result.elapsed_ms = elapsed
     }
-    const player_name = String(body.name || 'Người chơi').trim().slice(0, 20) || 'Người chơi'
+    const player_name = playerName(user)
     const { error } = await db.from('verified_scores').insert({
       ...result,
       player_name,

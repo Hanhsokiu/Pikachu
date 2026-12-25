@@ -5,6 +5,7 @@ import { Art, Panel } from '../components/Ui'
 import { Collection } from '../components/Collection'
 import { clock, number } from '../utils/format'
 import { accountName } from '../utils/authFlow'
+import { playerName } from '../utils/playerName'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { gifts, quests, shop } from './model'
 import { usePlayer } from './usePlayer'
@@ -130,6 +131,7 @@ function Profile({ account, signIn }) {
           </span>
           <div>
             <h3>{account ? accountName(account) : 'Người chơi khách'}</h3>Cấp {level} · {title}
+            {account && <p className="public-name">Tên trên bảng điểm · {playerName(account)}</p>}
           </div>
         </div>
         <progress value={level === 100 ? 400 : xp % 400} max='400' aria-label='Kinh nghiệm' />

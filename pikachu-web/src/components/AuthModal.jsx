@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { accountName, authErrorMessage } from '../utils/authFlow'
+import { cleanPlayerName, nameError, playerName } from '../utils/playerName'
 import {
   isOnline, signUpUser, signInUser, signOutUser, signInWithGoogle, googleEnabled,
-  sendSignInLink, getLocalAchievements,
+  sendSignInLink, getLocalAchievements, renamePlayer,
 } from '../utils/supabaseClient'
 
 import { Collection } from './Collection'
@@ -69,11 +70,11 @@ function Login({ initialError }) {
       if (link) {
         await sendSignInLink(address)
       } else if (register) {
-        if (!name.trim()) {
-          setError('Vui lòng nhập tên hiển thị.')
+        if (nameError(name)) {
+          setError(nameError(name))
           return
         }
-        const data = await signUpUser(address, password, name.trim())
+        const data = await signUpUser(address, password, cleanPlayerName(name))
         if (data.session) return
       } else {
         await signInUser(address, password)
@@ -108,7 +109,7 @@ function Login({ initialError }) {
     <div className="auth-divider">hoặc dùng email</div>
     <form onSubmit={e => { e.preventDefault(); submit(mode) }}>
       {register && <input className="auth-input" type="text" name="nickname" autoComplete="nickname"
-        required maxLength={40} placeholder="Tên hiển thị" aria-label="Tên hiển thị"
+        required maxLength={80} placeholder="Tên công khai trên bảng điểm (tối đa 20 ký tự)" aria-label="Tên hiển thị"
         value={name} onChange={e => setName(e.target.value)} />}
       <input type="email" name="email" autoComplete="email" required className="auth-input"
         placeholder="Địa chỉ email" aria-label="Địa chỉ email" value={email} onChange={e => setEmail(e.target.value)} />
@@ -129,8 +130,50 @@ function Login({ initialError }) {
   </>
 }
 
+function PlayerNameEditor({account, saving, setSaving}) {
+  const [draft,setDraft]=useState(null)
+  const [message,notify]=useState('')
+  const current=playerName(account)
+  const value=cleanPlayerName(draft)
+  const issue=draft===null?'':nameError(value)
+  const [failure,fail]=useState('')
+  async function save(event) {
+    event.preventDefault()
+    if (issue || saving || value===current) return
+    setSaving(true)
+    fail('')
+    try {
+      await renamePlayer(value)
+      setDraft(null)
+      notify('Đã đổi tên trên hồ sơ và bảng điểm trực tuyến.')
+    } catch(error) {
+      fail(error?.status===429?'Bạn đổi tên quá nhanh. Hãy thử lại sau.':'Chưa lưu được tên. Kiểm tra mạng rồi thử lại.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return <section className="nickname-card">
+    <small>Tên trên bảng xếp hạng</small>
+    {draft===null?<div><strong>{current}</strong><button onClick={()=>{
+      notify('')
+      setDraft(current)
+    }}>Đổi tên</button></div>:<form onSubmit={save}>
+      <label htmlFor="nickname">Tên người chơi <small>{[...value].length}/20</small></label>
+      <input type="text" id="nickname" value={draft} autoFocus autoComplete="nickname" maxLength={80}
+        onFocus={e=>e.target.select()} disabled={saving} aria-invalid={!!issue}
+        onChange={e=>{fail('');setDraft(e.target.value)}}/>
+      <p>Tên này hiển thị công khai cho cả những ván đã xác thực. Điểm và thứ hạng được giữ nguyên.</p>
+      {(issue||failure)&&<p role="alert" className="auth-error">{issue||failure}</p>}
+      <div><button type="button" disabled={saving} onClick={()=>{setDraft(null);fail('')}}>Hủy</button>
+        <button type="submit" className="ui-action" disabled={!!issue||saving||current===value}>{saving?'Đang lưu…':'Lưu tên'}</button></div>
+    </form>}
+    {message&&<p role="status">{message}</p>}
+  </section>
+}
+
 export default function AuthModal({ account, pending, initialError, onClose }) {
   const [loggingOut, setLoggingOut] = useState(false)
+  const [saving,setSaving]=useState(false)
   const [error, setError] = useState('')
   async function logout() {
     setLoggingOut(true)
@@ -142,14 +185,15 @@ export default function AuthModal({ account, pending, initialError, onClose }) {
       setLoggingOut(false)
     }
   }
-  const title = !isOnline() ? 'Bộ sưu tập' : account ? 'Hồ sơ của bạn' : 'Tài khoản'
+  const title = !isOnline() ? 'Bộ sưu tập' : account ? 'Quản lý tài khoản' : 'Tài khoản'
   return <Panel title={title} close={onClose} styleName="auth-modal">
     {!isOnline() ? <Collection /> : pending ? <p role="status">Đang xác nhận…</p> : account ? <>
       <div className="identity"><span><Face face={4} /></span>
         <p><strong>{accountName(account)}</strong><br />{account.email}</p></div>
+      <PlayerNameEditor key={'nickname-'+account.id} account={account} saving={saving} setSaving={setSaving}/>
       <Collection key={account.id} account={account} />
       {error && <div className="auth-error" role="alert">{error}</div>}
-      <button className="auth-btn-primary auth-logout" onClick={logout} disabled={loggingOut}>Đăng xuất</button>
+      <button className="auth-btn-primary auth-logout" onClick={logout} disabled={loggingOut||saving}>Đăng xuất</button>
     </> : <Login initialError={initialError} />}
     {isOnline() && !pending && !account && getLocalAchievements().length > 0 &&
       <details className="auth-guest">

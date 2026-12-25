@@ -22,7 +22,6 @@ export async function submit(user, ticket, events, duration) {
       ticket: session.id,
       events,
       duration: Math.round(duration),
-      name: (user.user_metadata?.display_name?.trim() || 'Người chơi ' + user.id.slice(0, 5)).slice(0, 20),
     })
   } catch {
     return null
