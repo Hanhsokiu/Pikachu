@@ -45,7 +45,7 @@ function Inspect({item,close}) {
     }
   },[listening,value])
   return <Panel title={item.name} close={close} styleName="inspection">
-    <div className={'merch large '+slot}><Sample item={item} gear={info.equipped} full/></div>
+    <div className="merch large" data-slot={slot}><Sample item={item} gear={info.equipped} full/></div>
     <p>{notes[slot]}</p>
     {slot==='music' && <button className="ui-action subtle" onClick={()=>play(!listening)}>{listening?'Dừng nghe':'Nghe thử'}</button>}
     {!owned && !seasonal && <p className="price">Giá {number(cost)} 🪙 · Bạn có {number(info.wallet)} 🪙</p>}
@@ -71,12 +71,12 @@ export default function Boutique({open}) {
       {Object.entries(categories).map(([key,name])=>
         <button key={key} aria-pressed={slot===key} onClick={()=>select(key)}>{name}</button>)}
     </nav>
-    <div className={'shelf '+slot} key={slot}>
+    <div className="shelf" key={slot}>
       {shop.filter(x=>x.slot===slot).map(x=>{
         const active=info.equipped[slot]===x.value
         const label=active?'✓ Đang dùng':info.owned.has(x.id)?'Đã có':x.value==='season'?'Top 100 mùa':number(x.cost)+' 🪙'
         return <button className="product" key={x.id} data-item={x.id} data-active={active} onClick={()=>inspect(x)}>
-          <span className={'merch '+slot}><Sample item={x} gear={info.equipped}/></span>
+          <span className="merch" data-slot={slot}><Sample item={x} gear={info.equipped}/></span>
           <strong>{x.name}</strong><small>{label}</small>
         </button>
       })}
