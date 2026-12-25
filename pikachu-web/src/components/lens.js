@@ -1,3 +1,11 @@
+// Deliver resolved touches without dispatching a second DOM event per tile.
+// Native clicks still work for mouse, keyboard and assistive technologies.
+const handlers = new WeakMap()
+export function bindTileTap(board, onTap) {
+  handlers.set(board,onTap)
+  return () => handlers.delete(board)
+}
+
 // Touch uses the grid coordinates, independent of tile scale, badges and browser tap correction.
 export function gridIndex(rect, rows, cols, x, y) {
   if (!rect.width || !rect.height) return -1
@@ -92,8 +100,10 @@ export function installLens() {
       Math.abs(+first.dataset.r-target.dataset.r)+Math.abs(+first.dataset.c-target.dataset.c)===1
     stop()
     if(!board.isConnected || document.querySelector('dialog[open]')) return
-    if(swipe) first.click()
-    target?.click()
+    const tap=handlers.get(board)
+    if (!tap || !target || !board.contains(target)) return
+    if(swipe && board.contains(first)) tap(first)
+    tap(target)
   }
   function click(e) {
     // Suppress only the compatibility click for this gesture. A new tap resets it on pointerdown.

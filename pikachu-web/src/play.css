@@ -64,6 +64,10 @@
   transition:transform .13s var(--pop); animation:tile-birth .22s ease-out
 }
 .pair-tile .adv-face { margin-bottom:5%; width:93% }
+@media(pointer:coarse) {
+  .pair-tile .adv-face { mix-blend-mode:normal }
+  .pair-grid .pair-tile:active { transform:scale(.97) }
+}
 .pair-tile::after { content:''; position:absolute; inset:-3% }
 .pair-tile b { position:absolute; right:-3%;top:-3%; display:grid;place-items:center; width:1.45em; aspect-ratio:1; font-family:'Segoe UI Symbol',sans-serif; line-height:1; background:var(--mark); border-radius:50%; color:white; box-shadow:0 0 0 1px white }
 .type-1 { --mark:#0b9e58; --surface:#bdff9c }

@@ -1,5 +1,6 @@
 import { memo, useState } from 'react'
 import MatchFx from '../components/MatchFx'
+import { bindTileTap } from '../components/lens'
 import { compactEffects } from '../components/matchPath'
 import { worlds, names } from './levels'
 import { Face } from './Parts'
@@ -35,7 +36,8 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
   const match = pending || hint
   const reveal = level.id === 1 && cells.every(Boolean) && selection === null && !match
   return <div className="adv-frame" style={{ '--cols': cols, '--rows': rows }}>
-    <div className={compact?'adv-grid compact':'adv-grid'} data-rows={rows} data-cols={cols} role="group" aria-label="Bàn ghép đôi">
+    <div className={compact?'adv-grid compact':'adv-grid'} data-rows={rows} data-cols={cols} role="group" aria-label="Bàn ghép đôi"
+      ref={board=>bindTileTap(board,tile=>send('cell',+tile.dataset.index))}>
       {cells.map((cell, i) => !cell && <div className="adv-slot" key={'space' + i}
         style={{ gridColumn: col(i) + 1, gridRow: row(i) + 1 }} />)}
       {cells.map((cell, i) => {

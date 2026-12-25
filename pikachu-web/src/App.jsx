@@ -107,6 +107,8 @@ function Session({account:user}) {
     const root = document.documentElement.dataset
     root.lens=prefs.lens===false?'off':'on'
     root.quality = low ? 'low' : 'high'
+    // Keep automatic touch backgrounds inexpensive without dropping match highlights.
+    root.matchDetail = prefs.quality
     root.motion = prefs.reduce ? 'off' : 'on'
     root.haptic = prefs.haptic ? 'on' : 'off'
     try { localStorage.setItem('noicap_display', JSON.stringify(prefs)) } catch { /* session only */ }

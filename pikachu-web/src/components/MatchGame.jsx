@@ -5,6 +5,7 @@ import { DuelMeter, DuelOverlay } from './Duel'
 import { choices, powers, upgrade } from '../utils/rounds'
 import { memo, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
 import MatchFx from './MatchFx'
+import { bindTileTap } from './lens'
 import { compactEffects } from './matchPath'
 import { playerName } from '../utils/playerName'
 import { addLeaderboardEntry, leaderboardNameExists } from '../utils/leaderboardUtils'
@@ -47,7 +48,6 @@ const Trails=memo(function Trails({ effects, n }) {
   </svg>
 })
 
-const tileFace = (deck,value) => deck ? (deck+value-1)%36 : faces[value-1]
 const maxTrails = 4
 
 // Keep cleanup of short-lived effects local. Expiring a score must not update the game or HUD.
@@ -70,7 +70,7 @@ const CompactTrails = memo(function CompactTrails({ref,n}) {
       active.set(effect.id,setTimeout(()=>{
         active.delete(effect.id)
         setItems(list=>list.filter(item=>item.id!==effect.id))
-      },460))
+      },700))
     }
   }),[])
   return items.map(effect=>
@@ -80,7 +80,7 @@ const CompactTrails = memo(function CompactTrails({ref,n}) {
 const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   // Keep the grid slot alive across matches and waves, including under a moving finger.
   if (!value) return <button className="empty-slot" disabled aria-hidden="true"><Face face={0}/></button>
-  const face = tileFace(deck,value)
+  const face = deck ? (deck+value-1)%36 : faces[value-1]
   const label = names[face] + (type ? ' · ' + special[type] : '')
   return <button data-r={r} data-c={c} data-value={value}
     aria-label={label} aria-pressed={selected} title={type ? label : undefined}
@@ -107,7 +107,8 @@ function Board({ g, effects, pick, deck, trails, compact }) {
   }
   return <div className="playfield" style={{'--count': n}}>
     <div className="pair-frame">
-      <div className="pair-grid" data-size={n} key={g.shuffled} onClick={click}>
+      <div className="pair-grid" data-size={n} key={g.shuffled} onClick={click}
+        ref={board=>bindTileTap(board,tile=>pick(+tile.dataset.r,+tile.dataset.c))}>
         {g.matrix.slice(1,-1).map((row,y) =>
           <TileRow key={y} deck={deck} r={y+1} values={row} types={g.specialType[y+1]}
             misses={wrong[y+1]||0} selected={g.selected?.r===y+1?g.selected.c:0}/>)}
@@ -253,8 +254,7 @@ export default function MatchGame({ difficulty, ...controls }) {
     if (effect) {
       const id = ++serial.current
       if (!effect.wrong && trails.current) {
-        const {r,c} = effect.points[0]
-        trails.current.show({...effect,id,face:tileFace(info.equipped.deck,prev.matrix[r][c])})
+        trails.current.show({...effect,id})
       } else {
         setEffects(items => [...items, { ...effect, id }])
         const timer = setTimeout(() => {

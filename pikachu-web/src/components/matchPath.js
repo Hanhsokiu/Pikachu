@@ -30,7 +30,7 @@ export function matchPath(path, rows, cols, vertical = false) {
     }
   })
   // Draw at constant speed through bends, even if one leg is very short.
-  const msPerCell = Math.min(100, 45 + length*7) / length
+  const msPerCell = Math.min(100, 76 + length*5) / length
   for (const s of segments) {
     s.style.animationDelay = s.start*msPerCell+'ms'
     s.style.animationDuration = s.distance*msPerCell+'ms'
