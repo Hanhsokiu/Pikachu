@@ -138,6 +138,19 @@ export const onAuthChange = (callback) => {
 
 // --- LEADERBOARD HELPERS ---
 
+// Historical scores remain on the original Supabase project. Never mix them into verified standings.
+export async function fetchLegacyLeaderboard(category, signal) {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.from('leaderboard')
+      .select('player_name,score,elapsed_time,user_id')
+      .eq('category', category)
+      .order('score', {ascending:false}).order('elapsed_time', {ascending:true})
+      .limit(100).abortSignal(signal)
+    return error ? null : data
+  } catch { return null }
+}
+
 export async function fetchOnlineLeaderboard(mode,signal,span,peers) {
   if (!supabase) return null
   try {

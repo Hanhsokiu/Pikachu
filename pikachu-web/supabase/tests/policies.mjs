@@ -11,7 +11,26 @@ create table auth.users(id uuid primary key);insert into auth.users values('${a}
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid',true),'')::uuid $$;
 grant usage on schema auth to authenticated,anon;`,
 )
-await db.exec(fs.readFileSync(new URL('../migrations/202612250001_web_game.sql', import.meta.url), 'utf8'))
+// Start with the shipping database, including an existing player's score and medal.
+await db.exec(fs.readFileSync(new URL('../../supabase_setup.sql', import.meta.url), 'utf8'))
+await db.exec(`
+  insert into public.leaderboard(player_name,score,elapsed_time,category,user_id)
+    values('Legacy',180,120,'classic_easy','${a}');
+  insert into public.user_achievements(user_id,achievement_id) values('${a}','first_win');
+`)
+async function legacySnapshot() {
+  return Promise.all(['auth.users','public.leaderboard','public.user_achievements'].map(async table =>
+    (await db.query('select * from '+table+' order by id')).rows
+  ))
+}
+const before = await legacySnapshot()
+const migration = fs.readFileSync(new URL('../migrations/202612250001_web_game.sql', import.meta.url), 'utf8')
+await db.exec(migration)
+assert.deepEqual(await legacySnapshot(), before)
+assert.equal((await db.query("select count(*)::int as n from public.standings('classic_easy','all')")).rows[0].n,0)
+await assert.rejects(db.exec(migration), /already exists/)
+await db.exec('rollback')
+assert.deepEqual(await legacySnapshot(), before)
 async function login(id) {
   await db.exec("set role authenticated;set request.uid='" + id + "'")
 }

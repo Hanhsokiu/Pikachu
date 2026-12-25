@@ -20,21 +20,20 @@ npm ci
 npm run dev -- --configLoader native
 ```
 
-Dùng cấu hình riêng của môi trường thử. Nếu thử trên thiết bị thật, ưu tiên URL HTTPS của Preview. Dữ liệu khách tách theo tên miền và trình duyệt. Khách có thể chơi khi không có Supabase sau khi game đã tải. Tải lại trang khi mất mạng có thể thất bại.
+Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`ukmqajnrdutqdaguqxxu`). Dữ liệu khách vẫn tách theo tên miền và trình duyệt. Sao và điểm cũ trên thiết bị có thể nhập ở Hồ sơ khi mở lại trang chính.
 
-## Bật dịch vụ cho bản thử
+## Nâng cấp ngay trên dự án hiện tại
 
-Dùng dự án Supabase thử riêng và đặt hai biến Vercel chỉ ở môi trường Preview của nhánh thử. `VITE_SUPABASE_URL` là URL dự án thử và `VITE_SUPABASE_ANON_KEY` là khóa công khai tương ứng. Nếu không ghi đè, Vite có thể dùng cấu hình cũ trong `.env`. Tránh tạo người dùng thử trên dự án đang hoạt động.
-
-1. Trong dự án mới, tạo bảng thành tựu và chính sách thành tựu theo phần 2 của `supabase_setup.sql`. Bảng xếp hạng cũ không dùng cho v2. Nếu dự án đã có bảng thành tựu, giữ nguyên.
-2. Chạy `supabase/migrations/202612250001_web_game.sql` một lần trong SQL Editor của dự án thử. Migration tạo các bảng riêng và các hàm cho phòng đấu, xếp hạng và phần thưởng. Không sửa hoặc xóa điểm cũ.
-3. Từ thư mục web có Supabase CLI đã đăng nhập, thay PROJECT_REF_THU bằng mã dự án thử và triển khai hàm. Hàm dùng chung bộ xử lý trong `src`, cần triển khai lại khi thay đổi luật hoặc bộ bàn. Khóa máy chủ chỉ ở môi trường Edge, không đưa vào biến VITE hay Git.
+1. Kiểm tra `VITE_SUPABASE_URL` là `https://ukmqajnrdutqdaguqxxu.supabase.co` và giữ khóa công khai cùng dự án ở cả hai môi trường. Giữ nguyên tài khoản, Site URL, Google OAuth, bảng `leaderboard` và `user_achievements`. Không chạy lại `supabase_setup.sql`.
+2. Đăng nhập Supabase CLI trên máy quản trị. Kiểm tra bản sao lưu và xác nhận bốn tên bảng cùng ba tên hàm V2 chưa tồn tại. Chạy đúng một lần [migration V2](supabase/migrations/202612250001_web_game.sql) trong [SQL Editor](https://supabase.com/dashboard/project/ukmqajnrdutqdaguqxxu/sql/new). Nếu có đối tượng trùng tên, dừng để đối chiếu cấu trúc. Toàn bộ migration dùng chung một giao dịch.
+3. Từ thư mục web, triển khai đúng hàm `rank` bằng Supabase CLI 3.2. Hàm dùng chung luật chơi trong `src`. Khóa máy chủ chỉ nằm trong môi trường Edge.
 
    ```sh
-   supabase functions deploy rank --project-ref PROJECT_REF_THU
+   npx supabase@3.2.0 functions deploy rank --remote=ukmqajnrdutqdaguqxxu --use-api
    ```
-4. Bật đăng nhập của dự án thử. Thêm chính xác địa chỉ Preview có dấu gạch cuối vào danh sách URL trả về được phép. Dùng callback của dự án thử trong OAuth. Khi đổi biến Vercel, tạo lại bản Preview.
-5. Kiểm tra bằng hai tài khoản thử trên hai trình duyệt. Sau khi qua màn, mở hồ sơ và đợi trạng thái đã đồng bộ, rồi tải trên máy khác. Thử cùng lúc đổi trang phục, mở phòng, nhập mã 8 ký tự, so bàn và đợi kết quả xác thực. Kiểm tra đăng xuất trả về dữ liệu khách. Không thay thế production trước khi đã kiểm tra luồng thật.
+
+4. Nếu thử OAuth ở bản Preview, cho phép chính xác URL Preview có dấu gạch cuối trong Redirect URLs. Giữ Site URL là `https://pikachu-improvements.vercel.app/`. Không cấp quyền cho toàn bộ tên miền Vercel.
+5. Kiểm tra đồng bộ giữa hai thiết bị, phòng đấu bằng hai tài khoản, điểm xác thực và đăng xuất. Dữ liệu V2 thử nghiệm cũng được lưu trên dự án thật. Mở **Xếp hạng → Điểm cũ** để xem tối đa 100 kỷ lục mỗi bảng cũ, tách khỏi kết quả V2 đã xác thực. Nếu phải quay về giao diện cũ, dùng bản triển khai Vercel trước đó và giữ dữ liệu V2.
 
 ## Thiết kế và giới hạn
 

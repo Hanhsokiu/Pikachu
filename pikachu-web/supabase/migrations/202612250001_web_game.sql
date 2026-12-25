@@ -1,6 +1,7 @@
 -- Apply once in the existing game's Supabase project. Keep old scores as an archive.
 begin;
-create table if not exists public.player_saves (
+-- Abort on any naming collision rather than altering an existing table's policies.
+create table public.player_saves (
   user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   revision bigint not null default 1 check (revision>0),
   payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=4000000)

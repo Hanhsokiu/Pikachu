@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Supabase CLI state belongs to this machine
+supabase/.temp/
+supabase/.branches/
