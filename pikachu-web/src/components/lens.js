@@ -1,79 +1,110 @@
-// A short tap remains a native click. Hold, slide to inspect and release to select.
+// Touch uses the grid coordinates, independent of tile scale, badges and browser tap correction.
+export function gridIndex(rect, rows, cols, x, y) {
+  if (!rect.width || !rect.height) return -1
+  const col = Math.floor((x - rect.left) * cols / rect.width)
+  const row = Math.floor((y - rect.top) * rows / rect.height)
+  return col<0 || col>=cols || row<0 || row>=rows ? -1 : row*cols+col
+}
+
 export function installLens() {
-  const selector = '.pair-tile,.adv-cell'
-  let active, timer, lens, cancelClick = 0
+  const selector='.adv-grid,.pair-grid'
+  let active, timer, lens, handled, frame
   function stop() {
     clearTimeout(timer)
+    cancelAnimationFrame(frame)
     lens?.remove()
-    lens = active = null
+    lens=active=null
   }
-  function inspect(x, y) {
-    const tile = document.elementFromPoint(x, y)?.closest(selector)
-    if (!tile || !active.board.contains(tile)) {
-      lens.hidden = true
-      return null
-    }
-    lens.hidden = false
-    lens.style.left = Math.max(42, Math.min(innerWidth - 42, x)) + 'px'
-    lens.style.top = (y > 115 ? y - 75 : y + 85) + 'px'
-    const face = tile.querySelector('.adv-face')
-    if (face && lens.dataset.face !== face.dataset.face) {
-      lens.dataset.face = face.dataset.face
+  function tileAt(x,y) {
+    const {board,rect,rows,cols}=active
+    const i=gridIndex(rect,rows,cols,x,y)
+    if(i<0 || !board.isConnected) return null
+    if(board.dataset.cols) return board.querySelector('[data-position="'+i+'"]')
+    const cell=board.children[i]
+    return cell?.matches('.pair-tile') ? cell : null
+  }
+  function inspect() {
+    const {x,y}=active
+    const tile=tileAt(x,y)
+    lens.hidden=!tile
+    if (!tile) return
+    lens.style.left=Math.max(42,Math.min(innerWidth-42,x))+'px'
+    lens.style.top=(y>115?y-75:y+85)+'px'
+    const face=tile.querySelector('.adv-face')
+    if (face && lens.previewTile!==tile) {
+      lens.previewTile=tile
+      const badge=tile.querySelector('b')
       lens.replaceChildren(face.cloneNode())
+      if(badge) {
+        const mark=badge.cloneNode(true)
+        mark.style.backgroundColor=getComputedStyle(badge).backgroundColor
+        lens.append(mark)
+      }
     }
-    return tile
   }
-  function down(event) {
-    if (
-      event.pointerType === 'mouse' || !event.isPrimary || document.documentElement.dataset.lens === 'off'
-    ) return
-    const board = event.target.closest('.adv-grid,.pair-grid')
-    if (!board) return
+  function down(e) {
+    if(!e.isPrimary) return
+    handled=null
     stop()
-    active = { id: event.pointerId, board, x: event.clientX, y: event.clientY }
-    timer = setTimeout(() => {
-      lens = document.createElement('div')
-      lens.className = 'tile-lens'
-      lens.setAttribute('aria-hidden', 'true')
+    if(e.pointerType!=='touch' && e.pointerType!=='pen') return
+    const board=e.target.closest(selector)
+    if (!board) return
+    const {clientX:x,clientY:y}=e
+    const cols=Number(board.dataset.cols || board.dataset.size)
+    const rows=Number(board.dataset.rows || cols)
+    const rect=board.getBoundingClientRect()
+    active={board,rect,cols,rows,id:e.pointerId,x,y,startX:x,startY:y}
+    active.first=tileAt(x,y)
+    if(document.documentElement.dataset.lens==='off')return
+    timer=setTimeout(()=>{
+      lens=document.createElement('div')
+      lens.className='tile-lens'
+      lens.setAttribute('aria-hidden','true')
       document.body.append(lens)
-      inspect(active.x, active.y)
-    }, 200)
+      inspect()
+    },200)
   }
   function move(e) {
-    if (e.pointerId !== active?.id) return
-    active.x = e.clientX
-    active.y = e.clientY
-    if (lens) inspect(active.x, active.y)
+    if (e.pointerId!==active?.id) return
+    active.x=e.clientX
+    active.y=e.clientY
+    if(lens) {
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(inspect)
+    }
   }
   function up(e) {
-    if (e.pointerId !== active?.id) return
-    if (lens) {
-      cancelClick = performance.now() + 350
-      const tile = inspect(e.clientX, e.clientY)
-      tile?.click()
-    }
+    if(e.pointerId!==active?.id) return
+    const {board,first,id,startX,startY,rect,cols}=active
+    const moved=Math.hypot(e.clientX-startX,e.clientY-startY)>rect.width/cols*.48
+    const target=moved || lens ? tileAt(e.clientX,e.clientY) : first
+    handled={board,id}
+    const swipe=first && target && first!==target && moved && !lens &&
+      first.dataset.value && first.dataset.value===target.dataset.value &&
+      !board.querySelector('[aria-pressed="true"]') &&
+      Math.abs(+first.dataset.r-target.dataset.r)+Math.abs(+first.dataset.c-target.dataset.c)===1
     stop()
+    if(!board.isConnected || document.querySelector('dialog[open]')) return
+    if(swipe) first.click()
+    target?.click()
   }
   function click(e) {
-    if (
-      e.isTrusted && e.detail && performance.now() < cancelClick && e.target.closest('.adv-grid,.pair-grid')
-    ) {
-      cancelClick = 0
-      e.stopPropagation()
-      e.preventDefault()
-    }
+    // Suppress only the compatibility click for this gesture. A new tap resets it on pointerdown.
+    if (!handled || !e.isTrusted || !e.detail || !handled.board.contains(e.target)) return
+    if(e.pointerId>0 && e.pointerId!==handled.id && e.pointerType!=='touch')return
+    handled=null
+    e.stopPropagation()
+    e.preventDefault()
   }
-  const events = {
-    pointerdown: down,
-    pointermove: move,
-    pointerup: up,
-    pointercancel: stop,
-    click,
-    visibilitychange: stop,
+  function cancel(e) {
+    if(e.pointerId===active?.id) stop()
   }
-  for (const [key, fn] of Object.entries(events)) document.addEventListener(key, fn, true)
-  return () => {
+  const events={pointerdown:down,pointermove:move,pointerup:up,pointercancel:cancel,click,visibilitychange:stop}
+  for(const [key,fn] of Object.entries(events))document.addEventListener(key,fn,true)
+  window.addEventListener('resize',stop)
+  return ()=>{
     stop()
-    for (const [key, fn] of Object.entries(events)) document.removeEventListener(key, fn, true)
+    window.removeEventListener('resize',stop)
+    for(const [key,fn] of Object.entries(events))document.removeEventListener(key,fn,true)
   }
 }

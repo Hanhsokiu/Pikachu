@@ -1,8 +1,15 @@
 /* Touch-first navigation and optional detail */
 button,select,input { touch-action:manipulation }
 .adv-grid,.pair-grid { touch-action:none; -webkit-touch-callout:none }
+.adv-grid,.pair-grid,.pair-tile,.adv-cell {user-select:none;-webkit-user-select:none}
+[data-quality=low] .reactor .pair-tile {animation:none;box-shadow:inset 0 -1.5px var(--base)}
+[data-quality=low] .reactor .pair-tile[aria-pressed=true] {outline:2px solid #ffe142;outline-offset:-1px;box-shadow:inset 0 0 0 3px #fff}
+[data-quality=low] .reactor .pair-tile.missed {background:#ff9797}
+[data-quality=low] .reactor .pair-tile .adv-face {mix-blend-mode:normal}
+[data-quality=low] .reactor .trails {filter:none}
 .tile-lens { position:fixed; pointer-events:none; z-index:100; transform:translate(-50%,-50%); width:74px; height:74px; padding:4px; border:3px solid #fff; background:#fff6ca; border-radius:23px; box-shadow:0 0 0 3px #00b9ab,0 8px 19px #01285577 }
 .tile-lens .adv-face {display:block;width:100%;height:100%}
+.tile-lens b {position:absolute;right:-5px;top:-6px;border-radius:50%;min-width:26px;line-height:26px;font-size:18px;text-align:center;color:white;box-shadow:0 0 0 2px white}
 .ui-panel {overscroll-behavior:contain;scrollbar-width:thin}
 .wallet {margin:0; padding-inline:.7em; min-width:4em}
 .quick {display:flex;gap:.6em;width:91%;justify-content:center}

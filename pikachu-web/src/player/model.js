@@ -2,6 +2,7 @@ import { dayNumber } from '../utils/rounds.js'
 import { record } from '../adventure/progress.js'
 
 import { duelReward, duelStats } from './duels.js'
+import { wardrobe, quote, worn } from './wardrobe.js'
 
 export const shop = [
   ['hero', 'Dê phi công', 0, 4],
@@ -24,7 +25,7 @@ export const shop = [
   ['music', 'Theo cảnh', 0, 'auto'],
   ['music', 'Rạn Ngọc', 350, 'reef'],
   ['music', 'Cung Trăng', 500, 'moon'],
-].map(([slot, name, cost, value]) => ({ slot, name, cost, value, id: slot + '-' + value }))
+].map(([slot, name, cost, value]) => ({ slot, name, cost, value, id: slot + '-' + value })).concat(wardrobe)
 export const quests = [
   ['Vượt 3 màn', 'adventure', 3, 150],
   ['Nối 100 cặp', 'pairs', 100, 100],
@@ -40,6 +41,7 @@ export const empty = () => ({
   claims: {},
   owned: {},
   gear: {},
+  looks: {},
   save: null,
 })
 const later = (a, b) => (a?.at ?? 0) > (b?.at ?? 0) ? a : b
@@ -64,6 +66,10 @@ export function merge(a, b) {
     }
   }
   for (const key of ['gear', 'save', 'zen']) out[key] = later(a[key], b[key]) ?? out[key]
+  for (const slot of [0,1,2]) {
+    const outfit=later(a.looks?.[slot],b.looks?.[slot])
+    if (outfit) out.looks[slot]=outfit
+  }
   return out
 }
 export function streak(claims, today) {
@@ -178,6 +184,19 @@ export function change(p, action, at = Date.now()) {
     return next
   }
   const s = summary(p, day)
+  if (action.type==='favorite') {
+    if (![0,1,2].includes(action.index)) return p
+    const entry={at,look:worn(s.equipped)}
+    return {...p,looks:{...p.looks,[action.index]:entry}}
+  }
+  if (action.type==='dress') {
+    const order=quote(action.look,s.owned)
+    if (!order || order.total!==action.total || order.total>s.wallet) return p
+    const gear={...p.gear,at},owned={...p.owned}
+    for(const item of order.missing) owned[item.id]=at
+    for(const item of order.pieces) gear[item.slot]=item.id
+    return {...p,gear,owned}
+  }
   if (action.type === 'season') {
     return p.owned['frame-season'] ? p : { ...p, owned: { ...p.owned, 'frame-season': at } }
   }

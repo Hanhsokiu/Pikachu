@@ -32,7 +32,7 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
   const match = pending || hint
   const reveal = level.id === 1 && cells.every(Boolean) && selection === null && !match
   return <div className="adv-frame" style={{ '--cols': cols, '--rows': rows }}>
-    <div className="adv-grid" role="group" aria-label="Bàn ghép đôi">
+    <div className="adv-grid" data-rows={rows} data-cols={cols} role="group" aria-label="Bàn ghép đôi">
       {cells.map((cell, i) => !cell && <div className="adv-slot" key={'space' + i}
         style={{ gridColumn: col(i) + 1, gridRow: row(i) + 1 }} />)}
       {cells.map((cell, i) => {
@@ -44,6 +44,8 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
         const mark = cell.special
         return <button type="button" key={cell.id}
           className={'adv-cell ' + state + ' ' + mark + (highlighted && pending ? ' matching' : '')} data-index={i}
+          data-position={row(i)*cols+col(i)} data-r={row(i)} data-c={col(i)}
+          data-value={cell.cover || cell.lock ? undefined : cell.face}
           style={{ left: col(i) * 100 / cols + '%', top: row(i) * 100 / rows + '%' }}
           aria-label={(cell.cover ? 'Chạm gỡ lớp chắn · ' : '') + (mark ? labels[mark] + ' · ' : '') + names[face] + ', hàng ' +
             (row(i) + 1) + ' cột ' + (col(i) + 1)}

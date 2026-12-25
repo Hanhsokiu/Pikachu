@@ -5,7 +5,6 @@ import './App.css';
 import './play.css';
 import './voyage.css'
 import { Player, useProfile } from './player/usePlayer'
-import Hub from './player/Hub'
 import Arcade from './components/Arcade'
 import MatchGame from './components/MatchGame'
 import { installLens } from './components/lens'
@@ -18,6 +17,7 @@ import HomeScreen from './components/HomeScreen';
 import { authResult, onAuthChange, isOnline, playerNickname } from './utils/supabaseClient';
 
 const Adventure = lazy(() => import('./adventure/Adventure'));
+const Hub = lazy(() => import('./player/Hub'))
 const Instructions = lazy(() => import('./components/Instructions'))
 const Leaderboard = lazy(() => import('./components/Leaderboard'))
 
@@ -148,7 +148,9 @@ function Session({account:user}) {
       </Suspense>}
     </div>
     {screen === 'HOME' && notice && <div className="save-note" role="status">{notice}</div>}
-    {['profile','quests','shop','medals'].includes(popup)&&<Hub initial={popup} account={account} close={close} signIn={()=>{setPopup('');setShowAuthModal(true)}}/>}
+    {['profile','quests','shop','medals'].includes(popup)&&<Suspense fallback={<div role="status" className="save-note">Đang mở…</div>}>
+      <Hub initial={popup} account={account} close={close} signIn={()=>{setPopup('');setShowAuthModal(true)}}/>
+    </Suspense>}
     {['REACTOR','arcade','daily','match'].includes(popup)&&<Arcade type={popup} close={close} account={account} start={(mode,duel)=>{setRoom(duel);go(mode)}}/>}
     {['RANK','HELP'].includes(popup) && <Suspense fallback={<div className="save-note" role="status">Đang mở…</div>}>
       {popup === 'RANK' ? <Leaderboard onBack={close} account={account} /> : <Instructions onBack={close} />}

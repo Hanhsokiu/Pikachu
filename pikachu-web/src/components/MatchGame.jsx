@@ -19,7 +19,8 @@ const faces = [0,1,2,3,5,6,7,10,12,15,18,19,21,22,30,4,11,16,23,31,32]
 const special = ['', 'Năng lượng', 'Bom', 'Băng', 'Ô nhiễm', 'Bất ổn']
 const marks = ['', 'ϟ', '✹', '❄', '☠', '!']
 
-function Trails({ effects, n }) {
+const Trails=memo(function Trails({ effects, n }) {
+  const particles=document.documentElement.dataset.quality!=='low' && document.documentElement.dataset.motion!=='off'
   const size = n * 100
   const position = x => x === 0 ? -17 : x > n ? size + 17 : (x - .5) * 100
   const xy = p => position(p.c) + ',' + position(p.r)
@@ -32,7 +33,7 @@ function Trails({ effects, n }) {
         </g>
         {points.map(p => <g key={xy(p)} transform={'translate(' + xy(p) + ')'}>
           <circle className="ripple" r={bombs.includes(p) ? 145 : 51} />
-          {Array.from({length: 8}, (_,i) => <g key={i} transform={'rotate(' + i*45 + ')'}>
+          {particles && Array.from({length: 8}, (_,i) => <g key={i} transform={'rotate(' + i*45 + ')'}>
             <path className="spark" d="M0 -14L4 -4L13 0L4 4L0 14L-4 4L-13 0L-4 -4Z" />
           </g>)}
         </g>)}
@@ -41,7 +42,7 @@ function Trails({ effects, n }) {
         </g>
       </g>)}
   </svg>
-}
+})
 
 const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   if (!value) return <span className="empty-slot" />
@@ -55,20 +56,27 @@ const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   </button>
 })
 
+const TileRow = memo(function TileRow({r,values,types,selected,misses,deck}) {
+  return values.slice(1,-1).map((value,x) =>
+    <Tile deck={deck} key={x} r={r} c={x+1} value={value} type={types[x+1]}
+      wrong={!!(misses & (1<<x))} selected={selected===x+1}/>)
+}, (a,b)=>a.r===b.r && a.deck===b.deck && a.selected===b.selected && a.misses===b.misses &&
+  a.values.length===b.values.length && a.values.every((v,i)=>v===b.values[i] && a.types[i]===b.types[i]))
+
 function Board({ g, effects, pick, deck }) {
   const n = g.side - 2
-  const wrong = effects.flatMap(e => e.wrong || [])
+  const wrong=[]
+  for(const effect of effects) for(const p of effect.wrong || []) wrong[p.r]=(wrong[p.r]||0)|(1<<(p.c-1))
   function click(event) {
     const tile = event.target.closest('button[data-r]')
     if (tile) pick(+tile.dataset.r, +tile.dataset.c)
   }
   return <div className="playfield" style={{'--count': n}}>
     <div className="pair-frame">
-      <div className="pair-grid" key={g.shuffled} onClick={click}>
-        {g.matrix.slice(1,-1).map((row,y) => row.slice(1,-1).map((value,x) =>
-          <Tile deck={deck} key={y*n+x} r={y+1} c={x+1} type={g.specialType[y+1][x+1]} value={value}
-            wrong={wrong.some(p => p.r === y+1 && p.c === x+1)}
-            selected={g.selected?.r === y+1 && g.selected.c === x+1} />))}
+      <div className="pair-grid" data-size={n} key={g.shuffled} onClick={click}>
+        {g.matrix.slice(1,-1).map((row,y) =>
+          <TileRow key={y} deck={deck} r={y+1} values={row} types={g.specialType[y+1]}
+            misses={wrong[y+1]||0} selected={g.selected?.r===y+1?g.selected.c:0}/>)}
       </div>
       <Trails effects={effects} n={n}/>
     </div>

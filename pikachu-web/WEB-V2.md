@@ -39,6 +39,14 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 ## Thiết kế và giới hạn
 
+### Nhân vật và điều khiển cảm ứng
+
+- Vào **Hồ sơ → Mở tủ đồ** để thử nhân vật và trang phục. Chạm để vẫy tay, kéo để xoay và dùng hai ngón tay để phóng to. Thiết bị thiếu WebGL có bản xem 2D đơn giản. Ảnh đại diện cũ vẫn được giữ riêng. Mô hình Three.js chỉ tải khi mở phần xem nhân vật, dừng khi ẩn và giải phóng khi đóng.
+- Danh mục nằm ở `src/player/wardrobe.js`. Thử đồ chỉ thay bản xem trước. Lúc xác nhận, bộ xử lý hồ sơ kiểm tra lại tổng giá của món chưa sở hữu và số vàng khả dụng. Trang phục và ba bộ lưu sẵn dùng chung hệ thống lưu hồ sơ, không có giá trị tiền thật. Vàng và quyền sở hữu hiện vẫn do trình duyệt tính, không dùng cho giao dịch trả tiền.
+- Trên điện thoại, chạm lần lượt hoặc vuốt nhanh giữa hai ô giống nhau liền cạnh. Giữ 200 ms để soi, kéo đến ô rồi thả để chọn. Trong Overload, hiệu ứng trên thiết bị cấu hình thấp được giảm và mỗi hàng chỉ cập nhật khi các ô, vùng chọn hoặc trạng thái báo lỗi trong hàng thay đổi.
+
+### Tài khoản và thi đấu
+
 - [Tên người chơi duy nhất](supabase/migrations/202612250004_unique_player_names.sql) được quản lý trong bảng riêng theo ID tài khoản. Đăng ký kiểm tra tên trước khi gửi email. Máy chủ giữ tên khi tài khoản đăng nhập lần đầu hoặc gửi điểm đã xác thực. Nếu hai tài khoản cùng xin một tên, chỉ một tài khoản giữ được tên đó. Khi khởi tạo, tài khoản bị trùng nhận hậu tố tạm và có thể đổi miễn phí. Ưu tiên giữ tên cho tài khoản có điểm xác thực, sau đó đến tài khoản tạo trước. Tên cũ có thể được người khác sử dụng sau khi đổi.
 
 - Đổi tên công khai tại **Hồ sơ → Quản lý tài khoản → Đổi tên**. Tên dài tối đa 20 ký tự. Hàm `rank` lấy biệt danh đã lưu trong tài khoản. [Migration tên người chơi](supabase/migrations/202612250003_player_names.sql) đã áp dụng ngày 25/12/2026. Bảng trực tuyến hiển thị tên mới cho cả kỷ lục cũ đã xác thực, vẫn tính hạng theo tài khoản. Bảng trên máy và kho Điểm cũ giữ nguyên. Người chơi chưa đặt biệt danh có tên tạm, không tự công khai email hay tên thật từ Google.

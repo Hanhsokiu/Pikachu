@@ -97,7 +97,7 @@ export default function Instructions({ onBack }) {
     <div className="tabs">{guides.map(([title], i) =>
       <button key={title} aria-pressed={index === i} onClick={() => setIndex(i)}>{title}</button>)}</div>
     <LinkDemo/>
-    <p>Chọn hai hình giống nhau. Đường nối đi ngang hoặc dọc qua ô trống, rẽ tối đa hai lần và có thể vòng ngoài mép bàn. Chạm lại để bỏ chọn.</p>
+    <p>Chạm lần lượt hai hình giống nhau hoặc vuốt nhanh giữa hai ô giống nhau liền cạnh. Đường nối đi ngang hoặc dọc qua ô trống, rẽ tối đa hai lần và có thể vòng ngoài mép bàn. Chạm lại để bỏ chọn.</p>
     <section key={index}>{guides[index][1].map(([kind,title,text]) =>
       <article key={kind}><div aria-hidden="true" className={'guide-pic pic-'+kind}><Picture kind={kind}/></div>
         <div><h3>{title}</h3><p>{text}</p></div></article>)}</section>

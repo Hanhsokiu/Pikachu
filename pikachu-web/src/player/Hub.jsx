@@ -9,8 +9,9 @@ import { playerName } from '../utils/playerName'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { gifts, quests, shop } from './model'
 import { usePlayer } from './usePlayer'
+import {ProfileBuddy,Wardrobe} from './Wardrobe.jsx'
 
-function Missions() {
+function Missions({open}) {
   const { p, info, dispatch } = usePlayer()
   const done = (id) => !!p.claims[info.day + '-' + id]
   const claim = (id) => {
@@ -36,6 +37,7 @@ function Missions() {
         </button>
       </article>
       <p>Đổi nhiệm vụ lúc 0 giờ Việt Nam. Kết quả tính khi hết ván.</p>
+      <button className="ui-action subtle" onClick={open}>Dùng vàng thử trang phục</button>
       {[...quests, ['Rương ngày', 'chest', quests.length, 400]].map(([label, key, goal, gold], i) => {
         const chest = key === 'chest', id = chest ? 'chest' : i
         const count = chest ? quests.filter((_, j) => done(j)).length : info.today[key]
@@ -56,14 +58,15 @@ function Missions() {
     </>
   )
 }
-function Boutique() {
+function Boutique({open}) {
   const { info, dispatch } = usePlayer()
   const [slot, select] = useState('hero')
   return (
     <>
+      <button className="ui-action" onClick={open}>Nhân vật và trang phục</button>
       <div className='stock'>
         {Object.entries({
-          hero: 'Linh vật',
+          hero: 'Ảnh đại diện',
           frame: 'Khung',
           beam: 'Đường nối',
           skin: 'Phong cảnh',
@@ -111,7 +114,7 @@ function Boutique() {
     </>
   )
 }
-function Profile({ account, signIn }) {
+function Profile({ account, signIn, open }) {
   const { p, uid, info, cloud, stored, dispatch, bump } = usePlayer()
   const { stats: s, level, xp, title, history, equipped } = info
   const [legacy] = useState(() => {
@@ -138,6 +141,7 @@ function Profile({ account, signIn }) {
         <progress value={level === 100 ? 400 : xp % 400} max='400' aria-label='Kinh nghiệm' />
         <small>{xp} EXP · {level === 100 ? 'Cấp tối đa' : 400 - xp % 400 + ' EXP lên cấp'}</small>
       </article>
+      <ProfileBuddy open={open}/>
       <div className='metrics'>
         {[
           [s.games, 'Ván'],
@@ -192,9 +196,12 @@ function Profile({ account, signIn }) {
 const sections = { profile: 'Hồ sơ', quests: 'Nhiệm vụ', shop: 'Cửa hàng', medals: 'Huy hiệu' }
 export default function Hub({ initial, close, account, signIn }) {
   const [tab, setTab] = useState(initial)
+  const [dressing,setDressing]=useState(false)
+  const open=()=>setDressing(true)
   const { info } = usePlayer()
   return (
-    <Panel title={'Hành trình · ' + number(info.wallet) + ' 🪙'} close={close} styleName='hub'>
+    <Panel title={'Hành trình · ' + number(info.wallet) + ' 🪙'} close={close} styleName={dressing?'hub dressing':'hub'}>
+      {dressing?<Wardrobe back={()=>setDressing(false)}/>:<>
       <nav className='stock'>
         {Object.entries(sections).map(([key, title]) => (
           <button
@@ -207,12 +214,13 @@ export default function Hub({ initial, close, account, signIn }) {
         ))}
       </nav>
       {tab === 'quests'
-        ? <Missions />
+        ? <Missions open={open} />
         : tab === 'shop'
-        ? <Boutique />
+        ? <Boutique open={open} />
         : tab === 'medals'
         ? <Collection account={account} />
-        : <Profile account={account} signIn={signIn} />}
+        : <Profile account={account} signIn={signIn} open={open} />}
+      </>}
     </Panel>
   )
 }

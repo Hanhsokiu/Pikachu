@@ -65,14 +65,12 @@ export function getConnectionPath(matrix, row, col, p1, p2) {
 
   // 1. Kiểm tra hàng ngang
   if (p1.r === p2.r && checkLineX(matrix, p1.c, p2.c, p1.r, col)) {
-    const path = [p1, p2];
-    if (isBetterPath(path, bestPath)) bestPath = path;
+    return [p1,p2];
   }
 
   // 2. Kiểm tra cột dọc
   if (p1.c === p2.c && checkLineY(matrix, p1.r, p2.r, p1.c, row)) {
-    const path = [p1, p2];
-    if (isBetterPath(path, bestPath)) bestPath = path;
+    return [p1,p2];
   }
 
   // 3. Đường chữ L
@@ -149,6 +147,11 @@ export function createMatrix(row, col, difficulty, random = Math.random, now = D
 }
 
 export function hasAvailableMoves(matrix, row, col) {
+  // Most dense Overload boards have adjacent pairs. Only search bent paths if necessary.
+  for (let r=1;r<row-1;r++) for (let c=1;c<col-1;c++) {
+    const value=matrix[r][c]
+    if (value && ((c<col-2 && value===matrix[r][c+1]) || (r<row-2 && value===matrix[r+1][c]))) return true
+  }
   for (let r1 = 1; r1 < row - 1; r1++) {
     for (let c1 = 1; c1 < col - 1; c1++) {
       if (matrix[r1][c1] === 0) continue;

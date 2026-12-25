@@ -1,0 +1,82 @@
+.fitting-stage {
+  display:grid;place-items:center;position:relative;overflow:hidden;isolation:isolate;
+  height:clamp(196px,31dvh,300px);border-radius:22px;color:white;
+  background:radial-gradient(ellipse at 50% 78%,#7ff9dd 0%,#28afc7 32%,#305299 74%,#272658);
+  box-shadow:inset 0 0 0 2px #59e8ec88,0 3px 0 #10365d;
+}
+.fitting-stage::before,.fitting-stage::after {content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.fitting-stage::before {
+  background:radial-gradient(circle at 15% 28%,#fffbd4 0 1.6px,transparent 2.8px),
+    radial-gradient(circle at 70% 66%,#aef8ff 0 1.1px,transparent 1.9px);
+  background-size:87px 96px,61px 59px;
+}
+.fitting-stage::after {
+  inset:72% -20% -20%;border-radius:50% 50% 0 0;
+  background:radial-gradient(ellipse at center top,#4ecae3 5%,#218ec3 42%,#245ca2 74%);
+  box-shadow:0 -1px 20px #c6ffff68;
+}
+.fitting-stage canvas,.flat-buddy {position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fitting-stage canvas:active {cursor:grabbing}
+.fitting-stage b,.fitting-stage small {position:absolute;top:9px;left:10px;color:#fff6c1;background:#092553aa;border-radius:22px;padding:.34em .65em;font-size:.82em}
+.fitting-stage small {top:auto;bottom:8px}
+.fitting-stage .turn {position:absolute;display:grid;place-items:center;left:8px;color:white;width:42px;height:42px;border-radius:50%;font-size:28px;line-height:1;background:#112e698f;border:1px solid #ffffff69;box-shadow:0 2px 0 #1826584d}
+.fitting-stage .turn:active {transform:scale(.92)}
+.fitting-stage .right,.fitting-stage .zoom {left:auto;right:8px}
+.fitting-stage .zoom,.fitting-stage .reset {bottom:8px;font-size:22px}
+.profile-buddy .ui-action {margin-top:10px}
+.closet-heading,.order>div,.saved-looks>div {display:flex;align-items:center;justify-content:space-between;gap:.4em}
+.closet-heading strong {color:#04697a;font-size:1.18em}
+.closet-heading button,.saved-looks button {min-height:42px;color:#006778;background:#ddf2ea;border-radius:13px;padding:0 .76em;font-weight:900}
+.closet-heading {margin-bottom:9px}
+.closet button:disabled {opacity:.55;filter:none}
+.fitting-room,.outfits,.order,.saved-looks {display:grid;gap:10px;align-items:center;min-width:0}
+.clothes-tabs,.garments {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.clothes-tabs button,.garments button {border-radius:13px;line-height:1.1;min-height:42px;background:#e2f0ed;color:#21536b;font-weight:900;font-size:.86em}
+.clothes-tabs button:last-child {grid-column:span 2}
+.clothes-tabs button[aria-pressed=true] {background:linear-gradient(#10a999,#066880);color:white;box-shadow:0 2px #07404c}
+.garments {grid-template-columns:repeat(3,minmax(0,1fr))}
+.garments button {position:relative;padding:5px 1px;display:grid;gap:3px;justify-items:center;align-content:center;background:#fff;border:2px solid #eadfc4;min-height:78px}
+.garments i {display:grid;place-items:center;background:color-mix(in srgb,var(--swatch) 23%,white);font-style:normal;font-size:1.6em;width:1.65em;border-radius:50%;aspect-ratio:1}
+.garments button[aria-pressed=true] {background:#ebfff7;border-color:#00a780;box-shadow:inset 0 -2px #14b89c55}
+.garments button[aria-pressed=true]::after {content:'✓';position:absolute;right:4px;top:4px;background:#009c79;color:white;border-radius:50%;width:1.4em;line-height:1.4}
+.garments small {font-weight:850;color:#855016;font-size:.88em}
+.outfits p[role=status] {font-size:.9em;text-align:center;line-height:1.28}
+.outfits .ui-action {margin:0;font-size:1.05em}
+.order {background:#fff9e5;border:1px solid #f3d17c;border-radius:19px;padding:.9em;font-weight:900}
+.saved-looks button:first-child {flex:1}
+@media (min-width:680px) {
+  .ui-panel.dressing {width:min(94vw,820px)}
+  .fitting-room {grid-template-columns:1fr 1.1fr;gap:16px}
+  .fitting-room .fitting-stage {height:clamp(300px,48dvh,420px)}
+}
+@media(max-width:460px){
+  .dressing .ui-panel-body {padding:8px}
+  .fitting-room,.outfits {gap:8px}
+  .dressing .fitting-stage {height:clamp(166px,29dvh,265px)}
+  .garments button {min-height:69px}
+  .dressing header {padding-block:6px}
+  .dressing h2 {font-size:1.32em}
+}
+@media(max-height:640px) and (orientation:portrait){
+  .dressing .fitting-stage {position:sticky;top:56px;z-index:2;height:154px}
+  .dressing .garments {display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 0}
+  .dressing .garments button {flex:none;width:30%;scroll-snap-align:start;touch-action:pan-x pan-y}
+  .dressing .closet-heading {margin-bottom:4px}
+  .dressing .clothes-tabs button {min-height:36px}
+  .dressing .outfits,.dressing .fitting-room {gap:5px}
+  .dressing .outfits .wear {min-height:40px}
+  .dressing .garments button {font-size:.83em}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .ui-panel.dressing {width:96vw}
+  .dressing header {padding-block:4px}
+  .dressing .ui-panel-body {padding:6px 10px}
+  .dressing .closet-heading {margin-bottom:5px}
+  .dressing .fitting-room {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+  .dressing .fitting-stage {position:sticky;top:56px;align-self:start;height:min(64dvh,calc(94dvh - 125px))}
+  .dressing .garments {display:flex;overflow-x:auto}
+  .dressing .garments button {flex:0 0 30%;min-height:66px}
+  .dressing .clothes-tabs button {min-height:36px}
+  .dressing .outfits {gap:6px}
+  .dressing .outfits .wear {min-height:40px}
+}
