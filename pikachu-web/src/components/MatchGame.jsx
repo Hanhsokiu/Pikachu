@@ -15,10 +15,11 @@ import { intensityFor, matchSounds } from '../utils/gameSounds'
 import { newRound, advance, selectTile, resume, shuffleClassic } from '../utils/rounds'
 import { clock, number, buzz, runId as makeId } from '../utils/format'
 import { Face } from '../adventure/Parts'
+import { decks } from '../player/themes'
+import TileFace from './TileFace'
 import { names } from '../adventure/levels'
 import { Art, Atmosphere, CountingScore, Confetti, Disc, Glyph, Panel } from './Ui'
 
-const faces = [0,1,2,3,5,6,7,10,12,15,18,19,21,22,30,4,11,16,23,31,32]
 const special = ['', 'Năng lượng', 'Bom', 'Băng', 'Ô nhiễm', 'Bất ổn']
 const marks = ['', 'ϟ', '✹', '❄', '☠', '!']
 const Backdrop = memo(Atmosphere)
@@ -80,12 +81,12 @@ const CompactTrails = memo(function CompactTrails({ref,n}) {
 const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   // Keep the grid slot alive across matches and waves, including under a moving finger.
   if (!value) return <button className="empty-slot" disabled aria-hidden="true"><Face face={0}/></button>
-  const face = deck ? (deck+value-1)%36 : faces[value-1]
-  const label = names[face] + (type ? ' · ' + special[type] : '')
+  const pack = decks[deck] || decks[0]
+  const label = (pack.labels?.[value-1] ?? names[pack.tiles[value-1]]) + (type ? ' · ' + special[type] : '')
   return <button data-r={r} data-c={c} data-value={value}
     aria-label={label} aria-pressed={selected} title={type ? label : undefined}
     className={'pair-tile type-' + type + (wrong ? ' missed' : '')}>
-    <Face face={face} />
+    <TileFace deck={deck} value={value}/>
     {!!type && <b>{marks[type]}</b>}
   </button>
 })

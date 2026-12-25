@@ -3,7 +3,7 @@ import { accountName } from '../utils/authFlow'
 import { isOnline } from '../utils/supabaseClient'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { usePlayer } from '../player/usePlayer'
-import { Face } from '../adventure/Parts'
+import Avatar from './Avatar'
 import { Art, Atmosphere, Disc, Glyph } from './Ui'
 
 const modes = [
@@ -35,7 +35,7 @@ export default function HomeScreen({ go, onAccount, onSettings, account, open, o
     <div className="glints" aria-hidden="true"><i/><i/><i/><i/></div>
     <header className="top-tools">
       <button className="passport" onClick={onAccount}>
-        <span><Face face={info.equipped.hero} /></span>
+        <Avatar hero={info.equipped.hero} frame={info.equipped.frame}/>
         <strong>{account?name+' · '+info.level:name}</strong><Glyph name="right" />
       </button>
       <button className="passport wallet" aria-label="Cửa hàng" onClick={()=>open('shop')}>🪙 {info.wallet}</button>

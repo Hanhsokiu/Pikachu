@@ -4,6 +4,8 @@ import './adventure/adventure.css';
 import './App.css';
 import './play.css';
 import './voyage.css'
+import { sceneStyle } from './player/themes'
+import './player/themes.css'
 import { Player, useProfile } from './player/usePlayer'
 import Arcade from './components/Arcade'
 import MatchGame from './components/MatchGame'
@@ -132,7 +134,7 @@ function Session({account:user}) {
   const onSettings = () => { pikachuAudio.playSound('click'); setShowSettingsModal(true) }
   const close = () => { pikachuAudio.playSound('back'); setPopup('') }
   const controls = { onHome, onSettings, account, notify }
-  return <Player.Provider value={player}><div className="app-container" data-beam={equipped.beam} data-frame={equipped.frame} data-skin={equipped.skin}>
+  return <Player.Provider value={player}><div className="app-container" data-beam={equipped.beam} style={sceneStyle(equipped.skin)} data-skin={equipped.skin}>
     <div key={screen} className={'screen ' + screen}>
       {screen === 'HOME' && <HomeScreen go={to=>to==='REACTOR'?setPopup('REACTOR'):go(to)} account={account} muted={isMuted} onMute={onMute}
         open={setPopup} onSettings={onSettings} onAccount={() => account?setPopup('profile'):setShowAuthModal(true)} />}

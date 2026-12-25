@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {piece,quote,slots,wardrobe,worn} from './wardrobe'
+import {outfits,piece,quote,slots,wardrobe,worn} from './wardrobe'
 import {usePlayer} from './usePlayer'
 import {number} from '../utils/format'
 import {pikachuAudio} from '../utils/pikachuAudio'
@@ -116,16 +116,27 @@ export function Wardrobe({back}) {
       <div className="outfits">
         {confirm!==null && confirm===total && total>0 ? <div className="order">
           <h3>Xác nhận mua {missing.length} món</h3>
-          {missing.map(item=><div key={item.id}><span>{item.icon} {item.name}</span><b>{number(item.cost)} vàng</b></div>)}
-          <p>Còn lại {number(info.wallet-total)} vàng</p>
-          <button className="ui-action" disabled={short>0} onClick={apply}>Xác nhận · {number(total)} vàng</button>
+          {missing.map(item=><div key={item.id}><span>{item.icon} {item.name}</span><b>{number(item.cost)} xu</b></div>)}
+          <p>Còn lại {number(info.wallet-total)} xu</p>
+          <button className="ui-action" disabled={short>0} onClick={apply}>Xác nhận · {number(total)} xu</button>
           <button className="ui-action subtle" onClick={()=>ask(null)}>Thử tiếp</button>
         </div>:<>
           <nav className="clothes-tabs" aria-label="Loại trang phục">
-            {Object.entries({...slots,favorite:'Bộ đã lưu'}).map(([key,label])=>
+            {Object.entries({...slots,sets:'Phối sẵn',favorite:'Bộ đã lưu'}).map(([key,label])=>
               <button key={key} aria-pressed={category===key} onClick={()=>{choose(key);say('')}}>{label}</button>)}
           </nav>
-          {favorites?<div className="saved-looks">
+          {category==='sets'?<div className="garments" key="sets">
+            {outfits.map(({name,icon,clothes})=>{
+              const next={...look,...clothes}
+              const price=quote(next,info.owned).total
+              return <button key={name} style={{'--swatch':piece(next,'shirt').color}}
+                aria-pressed={Object.entries(clothes).every(([slot,v])=>look[slot]===v)}
+                onClick={()=>preview(next)}>
+                <i aria-hidden="true">{icon}</i><span>{name}</span>
+                <small>{price?number(price)+' 🪙':'Đã có'}</small>
+              </button>
+            })}
+          </div>:favorites?<div className="saved-looks">
             {[0,1,2].map(i=>{
               const outfit=p.looks?.[i]?.look
               const saved=quote(outfit,info.owned)
@@ -146,11 +157,11 @@ export function Wardrobe({back}) {
                 <small>{current[category]===item.value?'Đang mặc':info.owned.has(item.id)?'Sở hữu':number(item.cost)+' 🪙'}</small>
               </button>)}
           </div>}
-          <p role="status">{message || (short>0?'Cần thêm '+number(short)+' vàng · Xem Nhiệm vụ':changed?
+          <p role="status">{message || (short>0?'Cần thêm '+number(short)+' xu · Xem Nhiệm vụ':changed?
             (total?'Đang thử '+missing.length+' món chưa mua.':'Bạn đang thử đồ đã có.') :
-            favorites?'Lưu bộ đang mặc hoặc chọn bộ để thử.':'Thử đồ miễn phí · Kéo để xoay nhân vật')}</p>
+            favorites?'Lưu bộ đang mặc hoặc chọn bộ để thử.':category==='sets'?'Phối đồ trên nhân vật bạn chọn.':'Thử đồ miễn phí · Kéo để xoay nhân vật')}</p>
           <button className="ui-action wear" disabled={!changed||short>0} onClick={apply}>
-            {total?'Mua và mặc · '+number(total)+' vàng':changed?'Trang bị':'Đang trang bị'}
+            {total?'Mua và mặc · '+number(total)+' xu':changed?'Trang bị':'Đang trang bị'}
           </button>
         </>}
       </div>

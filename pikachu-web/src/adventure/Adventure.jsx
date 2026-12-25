@@ -99,7 +99,7 @@ export default function Adventure({ account,onHome, onSettings }) {
     if (!round) pikachuAudio.setPhase('menu')
   }, [round, scene, info.equipped.music])
   return <main className={'adventure adv-' + scene.id} style={{ '--scene': 'url(/adventure/' + scene.id + '.webp)' }}>
-    <div className="adv-scene" key={scene.id} />
+    <div className={round?'adv-scene in-round':'adv-scene'} key={scene.id} />
     <Atmosphere kind={scene.art||scene.id} />
     {round ? <Round assist={assist} account={account} key={attempt} level={levels[round-1]} variant={attempt} best={progress[round]}
       onSettings={onSettings}

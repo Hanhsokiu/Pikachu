@@ -32,9 +32,8 @@
 .fitting-room,.outfits,.order,.saved-looks {display:grid;gap:10px;align-items:center;min-width:0}
 .clothes-tabs,.garments {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .clothes-tabs button,.garments button {border-radius:13px;line-height:1.1;min-height:42px;background:#e2f0ed;color:#21536b;font-weight:900;font-size:.86em}
-.clothes-tabs button:last-child {grid-column:span 2}
 .clothes-tabs button[aria-pressed=true] {background:linear-gradient(#10a999,#066880);color:white;box-shadow:0 2px #07404c}
-.garments {grid-template-columns:repeat(3,minmax(0,1fr))}
+.garments {grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(3 * 82px + 6px);overflow-y:auto;overscroll-behavior:contain}
 .garments button {position:relative;padding:5px 1px;display:grid;gap:3px;justify-items:center;align-content:center;background:#fff;border:2px solid #eadfc4;min-height:78px}
 .garments i {display:grid;place-items:center;background:color-mix(in srgb,var(--swatch) 23%,white);font-style:normal;font-size:1.6em;width:1.65em;border-radius:50%;aspect-ratio:1}
 .garments button[aria-pressed=true] {background:#ebfff7;border-color:#00a780;box-shadow:inset 0 -2px #14b89c55}
@@ -57,9 +56,14 @@
   .dressing header {padding-block:6px}
   .dressing h2 {font-size:1.32em}
 }
-@media(max-height:640px) and (orientation:portrait){
+@media(max-width:679px) and (orientation:portrait) {
+  .garments {max-height:clamp(90px,calc(65dvh - 320px),168px);scroll-snap-type:y proximity}
+  .garments button {scroll-snap-align:start}
+  .dressing .fitting-stage {height:clamp(154px,27dvh,265px)}
+}
+@media(max-height:680px) and (orientation:portrait){
   .dressing .fitting-stage {position:sticky;top:56px;z-index:2;height:154px}
-  .dressing .garments {display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 0}
+  .dressing .garments {display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:1px 0;max-height:none}
   .dressing .garments button {flex:none;width:30%;scroll-snap-align:start;touch-action:pan-x pan-y}
   .dressing .closet-heading {margin-bottom:4px}
   .dressing .clothes-tabs button {min-height:36px}

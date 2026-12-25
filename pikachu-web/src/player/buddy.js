@@ -10,7 +10,7 @@ const sides=[-1,1]
 // Local pivots let ears, glasses, headwear and the tail follow the same pose on every body.
 export function makeBuddy(look) {
   const root=new Group(), resources=new Set(), materials=new Map()
-  const cat=look.pet==='cat', bunny=look.pet==='bunny'
+  const cat=look.pet==='cat', bunny=look.pet==='bunny', panda=look.pet==='panda', fox=look.pet==='fox'
   const fur=piece(look,'pet').color, shirt=piece(look,'shirt').color
   const pants=piece(look,'pants').color, shoes=piece(look,'shoes').color
   const hat=piece(look,'hat').color
@@ -61,7 +61,10 @@ export function makeBuddy(look) {
   const head=mount(body,new Group(),0,2.16,0)
   const tail=mount(body,new Group(),0,.76,-.32)
   const eyes=[],arms=[]
-  if(cat) {
+  if(fox){
+    ball(tail,fur,.69,.22,-.38,.32,.67,.29,-.86)
+    ball(tail,ivory,1.08,.57,-.38,.23,.39,.22,-.86)
+  } else if(cat) {
     tube(tail,fur,.105,[[0,0,0],[.5,.02,-.26],[.92,.22,-.28],[1.03,.55,-.2]])
     ball(tail,ivory,1.03,.55,-.2,.109,.17,.11,-.1)
   } else ball(tail,ivory,0,0,-.12,.19)
@@ -77,10 +80,37 @@ export function makeBuddy(look) {
     ball(body,pants,x,.525,0,.214,.285,.245)
     if(look.pants==='stripe') for(const h of [.46,.53])ball(body,'#e3bfff',x,h,0,.221,.034,.252)
     if(look.pants==='sand')ball(body,'#af6428',x,.56,.225,.105,.082,.02)
+    if(look.pants==='cargo'){
+      ball(body,'#47552f',s*.39,.55,.14,.1,.105,.055)
+      ball(body,'#a0b961',s*.39,.609,.167,.112,.047,.06)
+    }
+    if(look.pants==='guard'){
+      ball(body,'#86a3bf',x,.52,.2,.18,.18,.065)
+      badge(body,x,.53,.263,.073)
+    }
     ball(root,'#363253',x,.132,.083,.245,.091,.32)
     ball(root,shoes,x,.226,.079,.247,.184,.326)
     ball(root,look.shoes==='cloud'?'#95dedb':ivory,x,.202,.333,.18,.088,.08)
     for(const y of [.299,.345])ball(root,ivory,x,y,y>.31?.282:.326,.101,.016,.016)
+    if(look.shoes==='boots'){
+      ball(root,shoes,x,.32,.017,.226,.137,.255)
+      ball(root,'#512918',x,.394,.017,.24,.058,.266)
+      ball(root,gold,x,.381,.273,.069,.043,.025)
+    }
+    if(look.shoes==='ballet'){
+      for(const d of sides)ball(root,'#e33577',x+d*.076,.31,.34,.092,.046,.045,d*.34)
+      ball(root,ivory,x,.305,.371,.038)
+    }
+    if(look.shoes==='jet'){
+      for(let i=0;i<2;i++)ball(root,i?'#25bde3':'#9ffaff',s*.463,.246+i*.07,-.044,.047,.044,.166).rotation.x=.43
+      ball(root,'#56efff',x,.136,.357,.178,.024,.056)
+    }
+  }
+  if(look.pants==='skirt'){
+    disc(body,'#d22b6c',.42,.615,.19,.59).scale.z=.76
+    disc(body,pants,.43,.59,.158,.68).scale.z=.78
+    ring(body,ivory,0,.608,0,.583,.022,true).scale.y=.78
+    for(let i=-2;i<=2;i++)ball(body,ivory,.184*i,.679,.415-.024*i*i,.027)
   }
   const profile=[[0,.71],[.39,.71],[.49,.75],[.508,.81],[.471,1.16],[.398,1.35],[.29,1.46],[0,1.48]]
   mesh(body,new LatheGeometry(profile.map(a=>new Vector2(...a)),40),shirt,0,0,0).scale.z=.79
@@ -91,14 +121,57 @@ export function makeBuddy(look) {
     arms.push(arm)
     ball(arm,shirt,0,-.163,0,.173,.263,.211)
     ball(arm,trim,0,-.326,0,.16,.053,.182)
-    ball(arm,fur,0,-.426,.025,.148,.17,.16)
-    ball(arm,ivory,0,-.512,.046,.136,.123,.146)
+    ball(arm,panda?ink:fur,0,-.426,.025,.148,.17,.16)
+    ball(arm,panda?ink:ivory,0,-.512,.046,.136,.123,.146)
+    if(look.shirt==='armor'){
+      ball(arm,gold,0,-.07,0,.226,.18,.252)
+      ball(arm,'#a0c4ea',0,-.047,.015,.22,.176,.247)
+    }
   }
   if(look.shirt==='mint'){
     ball(body,'#ffdb5e',0,1.09,.382,.155,.155,.035)
     badge(body,0,1.09,.418,.102,ivory)
   }
   if(look.shirt==='star')badge(body,0,1.086,.405,.202)
+  if(look.shirt==='apron'){
+    ball(body,ivory,0,1.016,.335,.319,.28,.082)
+    for(const s of sides)ball(body,ivory,s*.18,1.264,.338,.045,.184,.035,-s*.29)
+    ball(body,'#93d9be',0,.984,.407,.18,.101,.027)
+    ball(body,'#f73836',0,1.158,.428,.054)
+  }
+  if(look.shirt==='armor'){
+    ball(body,'#99bde3',0,1.086,.303,.388,.282,.146)
+    for(const s of sides)ball(body,gold,s*.137,1.155,.445,.037,.19,.021,-s*.94)
+    ball(body,'#e63141',0,1.062,.458,.075,.096,.039)
+  }
+  if(look.shirt==='mage'){
+    disc(body,shirt,.288,.608,.84,.95,-.213).scale.z=.54
+    for(const s of sides)tube(body,gold,.023,[[s*.28,1.342,.24],[s*.074,1.16,.389],[s*.12,.812,.396]])
+    badge(body,0,1.201,.412,.102)
+    for(const x of [-.28,.28])badge(body,x,.96,.35,.065,ivory)
+  }
+  if(look.shirt==='aloha'){
+    for(const [x,y,z] of [[-.19,1.16,.359],[.17,1.036,.375],[-.09,.904,.4]]){
+      for(let i=0;i<5;i++)ball(body,ivory,x+.063*Math.sin(i*1.257),y+.063*Math.cos(i*1.257),z,.046)
+      ball(body,gold,x,y,z+.03,.042)
+    }
+  }
+  if(look.charm==='bag'){
+    tube(body,'#6b3020',.037,[[-.32,1.39,.32],[0,1.137,.49],[.36,.868,.418]])
+    ball(body,'#bd6121',.328,.86,.437,.219,.171,.085)
+    ball(body,'#f0a145',.328,.931,.486,.218,.093,.064)
+    ball(body,gold,.328,.884,.554,.04)
+  }
+  if(look.charm==='rocket')for(const s of sides){
+    const tank=mount(body,new Group(),s*.61,1.11,-.41)
+    tank.rotation.z=-s*.36
+    disc(tank,'#82afff',0,.156,.156,.68)
+    disc(tank,'#e72c43',.42,.028,.168,.26)
+    disc(tank,'#243655',-.376,.112,.154,.12)
+    ball(tank,'#ff9921',0,-.53,0,.112,.204,.112)
+    ball(tank,'#fff976',0,-.524,.063,.067,.137,.067)
+    ring(tank,ivory,0,.181,0,.158,.028,true)
+  }
   if(look.shirt==='sport'){
     for(const x of [-.059,.059])ball(body,ivory,x,1.08,.389,.038,.123,.017)
     ring(body,'#143270',0,.875,0,.498,.03,true).scale.y=.8
@@ -123,7 +196,7 @@ export function makeBuddy(look) {
   ball(head,fur,0,0,0,.946,.807,.788)
   ball(head,fur,0,-.165,0,.97,.624,.763)
   for (const s of sides) {
-    if(cat) {
+    if(cat||fox) {
       const ear=mount(head,new Group(),s*.61,.566,0)
       ear.rotation.z=-s*.33
       const shape=new Shape()
@@ -134,13 +207,15 @@ export function makeBuddy(look) {
       const form=new ExtrudeGeometry(shape,{depth:.14,bevelSize:.055,bevelThickness:.085,bevelSegments:5,curveSegments:12})
       mesh(ear,form,fur,0,0,-.08)
       mesh(ear,form,'#ff918a',0,.044,.12).scale.set(.64,.653,.34)
-      for(let i=0;i<2;i++)ball(head,'#cc652a',s*.844,-.067-i*.121,.328,.096,.037,.067,s*.23)
+      if(fox)ball(head,ivory,s*.5,-.274,.516,.426,.211,.18,s*.22)
+      else for(let i=0;i<2;i++)ball(head,'#cc652a',s*.844,-.067-i*.121,.328,.096,.037,.067,s*.23)
     } else {
       const y=bunny ? .833 : .59, x=bunny ? .536 : .688
-      ball(head,fur,s*x,y,-.082,bunny ? .221 : .338,bunny ? .61 : .33,.183,-s*.205)
+      ball(head,panda?ink:fur,s*x,y,-.082,bunny ? .221 : .338,bunny ? .61 : .33,.183,-s*.205)
       ball(head,bunny?pink:'#69352a',s*x,y+.036,.017,bunny ? .126 : .216,bunny ? .49 : .22,.109,-s*.205)
     }
-    const eye=mount(head,new Group(),s*.367,-.035,.716)
+    if(panda)ball(head,'#443848',s*.38,-.045,.666,.244,.294,.104,s*.45).rotation.y=s*.4
+    const eye=mount(head,new Group(),s*.367,-.035,panda ? .767 : .716)
     eyes.push(eye)
     eye.rotation.y=s*.315
     ball(eye,ink,0,0,0,.133,.168,.073)
@@ -153,6 +228,15 @@ export function makeBuddy(look) {
   }
   if(cat)for(let i=-1;i<=1;i++)ball(head,'#df7732',i*.127,.534,.586-Math.abs(i)*.013,.034,.127,.024,i*.11).rotation.x=-.68
   ball(head,bunny?'#ed6f85':ink,0,-.18,.824,.074,.047,.036)
+  if(look.charm==='bow'){
+    for(const s of sides)ball(head,'#dd1960',-.62+s*.128,.533,.44,.164,.13,.086,s*.39)
+    ball(head,'#ff93bd',-.62,.533,.515,.098)
+  }
+  if(look.charm==='monocle'){
+    ring(head,gold,.37,-.038,.873,.247,.032)
+    tube(head,gold,.016,[[.59,-.142,.874],[.712,-.436,.7],[.664,-.573,.409]])
+    ball(head,gold,.664,-.577,.411,.043)
+  }
   if(look.charm==='glasses'){
     for(const s of sides){
       ring(head,'#34364f',s*.368,-.039,.841,.231,.028)
@@ -162,6 +246,35 @@ export function makeBuddy(look) {
   }
 
   const top=mount(head,new Group(),0,.70,.078)
+  if(look.hat==='chef'){
+    disc(top,hat,.144,.41,.374,.272)
+    ring(top,'#cf4332',0,.059,0,.381,.032,true)
+    for(const x of [-.275,0,.275])ball(top,hat,x,.369-Math.abs(x)*.23,0,.263,.24,.39)
+  }
+  if(look.hat==='mushroom'){
+    ball(top,ivory,0,.086,0,.586,.15,.56)
+    ball(top,hat,0,.219,0,.608,.294,.588)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4
+      ball(top,ivory,.506*Math.sin(a),.326,.494*Math.cos(a),.098,.07,.096)
+    }
+    ball(top,ivory,0,.493,0,.16,.039,.151)
+  }
+  if(look.hat==='witch'){
+    disc(top,hat,.059,.639,.631,.072)
+    disc(top,hat,.352,.022,.394,.582)
+    disc(top,'#e36220',.182,.276,.349,.107)
+    badge(top,0,.203,.345,.101)
+    ball(top,gold,0,.652,0,.061)
+  }
+  if(look.hat==='bloom'){
+    ring(top,'#379354',0,.042,0,.448,.041,true)
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.226,z=.48-.074*(i-2)**2
+      for(let j=0;j<5;j++)ball(top,i%2?ivory:hat,x+.077*Math.sin(j*1.257),.095+.077*Math.cos(j*1.257),z,.065)
+      ball(top,gold,x,.094,z+.06,.057)
+    }
+  }
   if (look.hat==='cap'){
     ball(top,hat,0,.027,.09,.513,.296,.503)
     ball(top,'#1361ce',0,-.049,.487,.548,.053,.399)

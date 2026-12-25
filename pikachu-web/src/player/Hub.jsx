@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { loadProgress } from '../adventure/progress'
-import { Face } from '../adventure/Parts'
+import Avatar from '../components/Avatar'
+import Boutique from './Boutique'
 import { Art, Panel } from '../components/Ui'
 import { Collection } from '../components/Collection'
 import { clock, number } from '../utils/format'
 import { accountName } from '../utils/authFlow'
 import { playerName } from '../utils/playerName'
 import { pikachuAudio } from '../utils/pikachuAudio'
-import { gifts, quests, shop } from './model'
+import { gifts, quests } from './model'
 import { usePlayer } from './usePlayer'
 import {ProfileBuddy,Wardrobe} from './Wardrobe.jsx'
 
@@ -58,62 +59,6 @@ function Missions({open}) {
     </>
   )
 }
-function Boutique({open}) {
-  const { info, dispatch } = usePlayer()
-  const [slot, select] = useState('hero')
-  return (
-    <>
-      <button className="ui-action" onClick={open}>Nhân vật và trang phục</button>
-      <div className='stock'>
-        {Object.entries({
-          hero: 'Ảnh đại diện',
-          frame: 'Khung',
-          beam: 'Đường nối',
-          skin: 'Phong cảnh',
-          deck: 'Bộ hình',
-          music: 'Nhạc',
-        }).map(([s, name]) => (
-          <button
-            key={s}
-            aria-pressed={s === slot}
-            onClick={() => select(s)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <p>Chỉ thay đổi diện mạo và âm thanh. Bộ hình áp dụng ngoài Vượt ải.</p>
-      {shop.filter((item) => item.slot === slot).map((item) => {
-        const equipped = info.equipped[slot] === item.value, owned = info.owned.has(item.id)
-        return (
-          <div className='loot' key={item.id}>
-            <div className={'sample ' + item.value}>
-              {['hero', 'deck'].includes(slot)
-                ? <Face face={item.value} />
-                : <Art id={slot === 'music' ? 2 : slot === 'skin' ? 0 : 3} />}
-            </div>
-            <strong>{item.name}</strong>
-            <button
-              disabled={equipped || (!owned && (item.cost > info.wallet || item.value === 'season'))}
-              onClick={() => {
-                dispatch({ type: 'buy', id: item.id, at: Date.now() })
-                pikachuAudio.playSound('energy')
-              }}
-            >
-              {equipped
-                ? 'Đang dùng'
-                : owned
-                ? 'Trang bị'
-                : item.value === 'season'
-                ? 'Top 100 mùa'
-                : item.cost + ' 🪙'}
-            </button>
-          </div>
-        )
-      })}
-    </>
-  )
-}
 function Profile({ account, signIn, open }) {
   const { p, uid, info, cloud, stored, dispatch, bump } = usePlayer()
   const { stats: s, level, xp, title, history, equipped } = info
@@ -129,9 +74,7 @@ function Profile({ account, signIn, open }) {
     <>
       <article className='voyage'>
         <div className='id-card'>
-          <span className='portrait'>
-            <Face face={equipped.hero} />
-          </span>
+          <Avatar hero={equipped.hero} frame={equipped.frame}/>
           <div>
             <h3>{account ? accountName(account) : 'Người chơi khách'}</h3>Cấp {level} · {title}
             {account && <p className="public-name">Tên trên bảng điểm · {playerName(account)}</p>}
@@ -200,7 +143,7 @@ export default function Hub({ initial, close, account, signIn }) {
   const open=()=>setDressing(true)
   const { info } = usePlayer()
   return (
-    <Panel title={'Hành trình · ' + number(info.wallet) + ' 🪙'} close={close} styleName={dressing?'hub dressing':'hub'}>
+    <Panel title={(tab==='shop'?'Cửa hàng':'Hành trình')+' · ' + number(info.wallet) + ' 🪙'} close={close} styleName={dressing?'hub dressing':tab==='shop'?'hub market':'hub'}>
       {dressing?<Wardrobe back={()=>setDressing(false)}/>:<>
       <nav className='stock'>
         {Object.entries(sections).map(([key, title]) => (

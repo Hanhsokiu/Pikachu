@@ -1,0 +1,64 @@
+.market {width:min(94vw,740px)}
+.boutique .tailor {
+  display:flex;align-items:center;gap:.8em;width:100%;padding:.4em 1em;border-radius:1.1em;
+  text-align:left;color:white;font-weight:1000;min-height:4.2em;
+  background:radial-gradient(ellipse at 0 90%,#ac78ed,transparent 62%),linear-gradient(105deg,#382f80,#2454a0 62%,#219ca2);
+  box-shadow:inset 0 0 0 2px #ffffff42,0 3px #302d63
+}
+.tailor small {display:block;color:#d7fcff;font-weight:750}
+.tailor .player-avatar {width:2.8em;flex:none}
+.tailor b {font-size:2em;margin-left:auto}
+.boutique .stock {margin:1em 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.shelf {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8em}
+.shelf .product {
+  min-width:0;display:flex;flex-direction:column;align-items:center;gap:.24em;
+  color:#15435d;padding:.32em .32em .58em;
+  background:linear-gradient(#fff,#fff9ec);border-radius:1.22em;
+  border:2px solid #ebd9b5;box-shadow:0 3px #d9be93;transition:transform .14s
+}
+.product:active {transform:scale(.97)}
+.shelf .product[data-active=true] {border-color:#00b190;box-shadow:0 3px #00886f}
+.product strong {margin-top:.22em;line-height:1.16}
+.product small {border-radius:2em;background:#ffefbe;color:#8b4600;padding:.14em .84em;font-weight:950;margin-top:auto}
+.product[data-active=true] small {color:white;background:#008470}
+.merch {
+  position:relative;display:grid;place-items:center;border-radius:.92em;overflow:hidden;
+  width:100%;aspect-ratio:1.72;background:radial-gradient(ellipse at 50% 18%,#fff7ce,#ffc59b);
+}
+.merch:is(.hero,.frame,.music) {
+  background:radial-gradient(ellipse at top,#c7feff,#84cae9 55%,#7f99e8);
+}
+.merch .player-avatar {width:40%}
+.merch .ui-art {width:42%}
+.merch.skin {aspect-ratio:1.64}
+.scene-print {position:absolute;inset:0;background:var(--landscape) var(--focus) center/cover}
+.merch.deck {aspect-ratio:auto;background:linear-gradient(145deg,#266785,#182557)}
+.deck-print {display:grid;grid-template-columns:repeat(3,1fr);width:100%;padding:5%;gap:4px}
+.deck-print .adv-face {width:100%;background-color:white;mix-blend-mode:normal;border-radius:20%}
+.inspection {width:min(94vw,580px)}
+.inspection .merch {margin-bottom:.8em}
+.large .deck-print {grid-template-columns:repeat(7,1fr);padding:3%}
+.large.skin {aspect-ratio:1.8}
+.large .scene-print {background-size:100% 100%}
+.inspection p{text-align:center}
+.inspection .price {margin:.6em 0;color:#8c5204}
+.inspection button:disabled {opacity:1;background:#e2eee9;color:#50616d;text-shadow:none;box-shadow:none;border-color:#c3d4ce}
+.merch.beam {background:radial-gradient(#0a4672,#101643)}
+.light-print {--light:#ffbc36;position:absolute;width:66%;height:5%;background:white;border:2px solid var(--light);box-shadow:0 0 10px 3px var(--light);transform:rotate(-16deg)}
+.light-print.cyan {--light:#10e2ff}
+.light-print.aurora {--light:#e270ff}
+.light-print::before,.light-print::after {content:'';position:absolute;top:50%;width:22%;aspect-ratio:1;border-radius:50%;background:radial-gradient(white,var(--light) 45%,transparent 65%);transform:translate(-50%,-50%)}
+.light-print::before {left:0}
+.light-print::after {left:100%}
+@media(max-width:640px) {
+  .boutique .stock {grid-template-columns:repeat(3,1fr)}
+  .shelf {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .large .deck-print {gap:2px}
+  .inspection .ui-panel-body {padding:.8em}
+}
+@media(max-height:480px) {
+  .inspection .ui-panel-body {display:grid;grid-template-columns:48% 1fr;gap:.3em 1em;align-items:center;padding:.7em}
+  .inspection .merch {grid-row:1/5;margin:0}
+  .large .deck-print {grid-template-columns:repeat(7,1fr)}
+  .inspection .price {margin:0}
+}
