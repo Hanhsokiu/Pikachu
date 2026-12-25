@@ -50,6 +50,7 @@ function fade(param, value, duration = .04) {
 function mix() {
   const playing = active()
   const reactor = !preview && scene === 'reactor'
+  if (current) current.el.playbackRate = !reactor && !preview && phase === 'play' && danger >= 3 ? 1.08 : 1
   const duck = preview ? 1 : phase === 'end' ? .24 : phase === 'pause' ? .38 : overlay ? .55 : frozen ? .64 : 1
   const volume = levels.bgm_volume * duck
   if (ctx) {

@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.107.0'
-import { validStart, verify } from '../../../src/utils/verify.js'
+import { validStart, verify, verifyDuel } from '../../../src/utils/verify.js'
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +22,20 @@ Deno.serve(async (req: Request) => {
     if (text.length > 96000) return reply({ error: 'size' }, 413)
     const body = JSON.parse(text)
     const now = Date.now()
+    if (body.action === 'duel' || body.action === 'duel_ready') {
+      const { data: room } = await db.from('duels').select('host,guest,seed,starts')
+        .eq('code', body.room).single()
+      if (!room?.guest || ![room.host, room.guest].includes(user.id)) throw Error()
+      if (body.action === 'duel_ready') return reply({ ready: true })
+      if (now < Date.parse(room.starts) || now > Date.parse(room.starts) + 126000) throw Error()
+      const result = verifyDuel(room.seed, body.events, body.duration)
+      const { data, error } = await db.rpc('duel_submit', {
+        room_code: body.room, player: user.id, pairs: result.pairs, points: result.score,
+        player_label: String(body.name || '').trim().slice(0, 20) || 'Người chơi', ms: body.duration,
+      })
+      if (error) throw error
+      return reply(data)
+    }
     if (body.action === 'begin') {
       const { mode, seed, level, variant } = body
       const config = mode === 'adventure' ? { mode, level, variant } : { mode, seed }

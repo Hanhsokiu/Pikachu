@@ -1,6 +1,8 @@
 import { dayNumber } from '../utils/rounds.js'
 import { record } from '../adventure/progress.js'
 
+import { duelReward, duelStats } from './duels.js'
+
 export const shop = [
   ['hero', 'Dê phi công', 0, 4],
   ['hero', 'Cáo tinh nghịch', 300, 12],
@@ -102,15 +104,21 @@ function count(s, r) {
 export function summary(p, day = dayNumber()) {
   const stats = counters(), today = counters()
   const history = Object.values(p.runs).sort((a, b) => b.at - a.at)
-  let xp = 0
+  let xp = 0, duelGold = 0
   for (const r of history) {
     count(stats, r)
     if (r.day === day) count(today, r)
-    xp += Math.min(180, r.pairs * 2) + (r.win ? 40 : 0)
+    if (r.mode==='duel' && r.opponent) {
+      const bonus=duelReward(r)
+      xp+=bonus.xp
+      duelGold+=bonus.gold-bonus.xp/5
+    } else xp += Math.min(180, r.pairs * 2) + (r.win ? 40 : 0)
   }
   const levels = Object.values(p.progress)
   const stars = levels.reduce((n, v) => n + v.stars, 0)
-  const gold = Object.values(p.claims).reduce((n, v) => n + v, 0) + Math.floor(xp / 5) + stars * 5
+  const gold = Object.values(p.claims).reduce((n, v) => n + v, 0) + Math.floor(xp / 5) + stars * 5 + duelGold
+  const pvp=duelStats(history)
+  stats.duelStreak=pvp.longest
   const equipped = Object.fromEntries(
     shop.filter((i) => !i.cost && i.value !== 'season').map((i) => [i.slot, i.value]),
   )
@@ -140,6 +148,7 @@ export function summary(p, day = dayNumber()) {
     stats: { ...stats, stars, levels: levels.length, level, games: history.length },
     xp,
     wallet,
+    pvp,
     level,
     title,
     history,
@@ -203,6 +212,7 @@ export function change(p, action, at = Date.now()) {
 }
 
 export const milestones = [
+  ['duelStreak', 'Bất bại PvP', 'trận thắng liên tiếp', [3, 5, 10]],
   ['levels', 'Vượt ải', 'màn', [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]],
   ['stars', 'Săn sao', 'sao', [10, 30, 60, 100, 150, 200, 250, 300]],
   ['pairs', 'Mắt tinh', 'cặp', [100, 500, 2000, 10000]],

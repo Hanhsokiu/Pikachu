@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {testDuels} from './duels.mjs'
 import assert from 'node:assert/strict'
 import { PGlite } from '@electric-sql/pglite'
 const db = new PGlite()
@@ -63,4 +64,5 @@ await login(a)
 assert.equal((await query('select season_reward() as place'))[0].place, 1)
 assert.equal((await query("select * from standings('duel','season')")).length, 0)
 console.log('PASS RLS, room, leaderboard periods, friends and winner')
+await testDuels(db,login,query,a,b,c)
 await db.close()

@@ -30,12 +30,21 @@ export async function submit(user, ticket, events, duration) {
 }
 
 export async function lobby(action, code = '', pairs = 0, emote = '') {
-  const { data, error } = await supabase.rpc('race', {
+  const sent = Date.now()
+  const { data, error } = await supabase.rpc('duel_play', {
     op: action,
     room_code: code,
     progress: pairs,
     reaction: emote,
-  })
+  }).abortSignal(AbortSignal.timeout(5000))
   if (error || !data) throw Error('room')
-  return { ...data, offset: Date.parse(data.server_time) - Date.now() }
+  return { ...data, offset: Math.round(Date.parse(data.server_time) - (Date.now() + sent) / 2) }
+}
+
+export function watchDuel(code, receive) {
+  const channel = supabase.channel('duel-' + code)
+    .on('postgres_changes', {event:'UPDATE', schema:'public', table:'duels', filter:'code=eq.' + code},
+      ({new: row}) => receive(row))
+    .subscribe()
+  return () => { supabase.removeChannel(channel) }
 }

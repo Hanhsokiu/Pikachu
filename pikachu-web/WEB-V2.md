@@ -41,7 +41,9 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 - Hồ sơ lưu theo tài khoản hoặc khách. Khi có mạng, so sánh revision rồi hợp nhất kỷ lục từng màn, lịch sử theo ID, quà theo ngày và vật phẩm. Bản lưu ván mới nhất được ưu tiên. Ngoại hình và vàng dùng dữ liệu cá nhân có thể thay đổi trên thiết bị. Không dùng làm tiền thật. Dữ liệu một hồ sơ có giới hạn 4 MB trên máy chủ và cần thêm cơ chế lưu trữ lịch sử dài hạn trước khi đạt mốc này.
 - Điểm trực tuyến nằm riêng. Hàm rank kiểm tra tài khoản, phiếu ván, luật, thời gian và phát lại các thao tác. Điểm khai báo từ trình duyệt không được dùng. Không có phòng chống bot toàn diện. Phiếu hết hạn sau một ngày. Giới hạn xác thực là 2.500 thao tác và một giờ chơi. Nên lên lịch dọn phiếu hết hạn chưa có điểm nếu lượng người chơi tăng.
-- Đấu đôi dùng cùng seed, chờ 5 giây rồi chơi 120 giây. Tiến độ và biểu cảm được hỏi định kỳ khoảng hai giây. Người hoàn thành hợp lệ đến máy chủ trước thắng, nếu không ai hoàn thành thì hòa. Độ trễ mạng có thể ảnh hưởng kết quả. Chưa có chế độ khôi phục phòng sau tải lại.
+- Solo Online dùng [migration phòng đấu](supabase/migrations/202612250002_duels.sql) và hàm `rank` cập nhật cùng ngày 25/12/2026. Đã áp dụng trên dự án chính. Các phòng mới dùng bảng `duels` có Realtime, chỉ thành viên đọc được. Máy khách kiểm tra lại sau mỗi 2,4 giây nếu trận còn diễn ra.
+- Trận đầu chờ 5 giây, tái đấu chờ 3 giây. Máy chủ tính thứ tự theo thời điểm nhận kết quả hợp lệ, hòa khi cách nhau dưới 300 ms. Độ trễ mạng có thể ảnh hưởng kết quả. Sau 120 giây có thêm tối đa 5 giây nhận thao tác để xác thực số cặp, thiếu bản ghi tính 0 cặp. Chỉ ván hoàn thành đủ 32 cặp hợp lệ mới vào bảng tốc độ.
+- Bỏ cuộc hoặc ngắt kết nối quá 15 giây bị xử thua. Nếu cả hai cùng mất kết nối quá hạn, lần kiểm tra tiếp theo xử hòa. Tải lại trang chưa khôi phục phòng. Hai bên có 60 giây để đồng ý tái đấu. Trận bỏ cuộc, ngắt kết nối hoặc người chơi chưa ghép được cặp nào sẽ không nhận thưởng.
 - Nếu dịch vụ mới chưa triển khai, game vẫn dùng hồ sơ trên máy. Đồng bộ và xác thực báo trạng thái riêng. Việc build Vercel thành công không xác nhận các dịch vụ Supabase đã chạy.
 
 ## Kiểm thử

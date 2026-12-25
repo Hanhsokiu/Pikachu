@@ -24,7 +24,17 @@ export function validStart({ mode, seed, level, variant }, now) {
   return ['blitz', 'overload', 'duel', 'evolve'].includes(mode) ||
     (Number.isInteger(mode) && !!difficulties[mode])
 }
+export function verifyDuel(seed, events, duration) {
+  requireValid(Number.isInteger(seed) && duration <= 120000)
+  if (duration === 120000 && Array.isArray(events) && !events.length) return { pairs: 0, score: 0 }
+  return replay({ mode: 'duel', seed }, events, duration, true)
+}
+
 export function verify(ticket, events, duration) {
+  return replay(ticket, events, duration, false)
+}
+
+function replay(ticket, events, duration, duel) {
   const { mode, seed, level, variant } = ticket
   requireValid(Array.isArray(events) && events.length > 0 && events.length <= 2500)
   requireValid(Number.isSafeInteger(duration) && duration > 0 && duration <= 3600000)
@@ -68,6 +78,11 @@ export function verify(ticket, events, duration) {
     return { category: 'adventure', score: g.score, elapsed_ms: duration }
   }
   g = advance(g, origin + duration)
+  if (duel) {
+    requireValid(duration >= g.matched * 110 && (g.status === 'won' ||
+      (duration === 120000 && g.status === 'lost')))
+    return { pairs: g.matched, score: g.score }
+  }
   requireValid(
     g.matched > 0 && duration >= g.matched * 110 &&
       (g.status === 'won' || ((g.overload || mode === 'blitz') && g.status === 'lost')),

@@ -108,14 +108,16 @@ function Session({account}) {
       }} />}
       {screen === 'GAME_CLASSIC' && <ClassicGame {...controls} difficulty={difficulty} />}
       {screen === 'GAME_OVERLOAD' && <OverloadGame {...controls} />}
-      {['zen','evolve','daily','blitz','duel'].includes(screen)&&<MatchGame {...controls} difficulty={screen} room={screen==='duel'?room:null}/>}
+      {['zen','evolve','daily','blitz','duel'].includes(screen)&&<MatchGame key={room?.code} {...controls}
+        difficulty={screen} room={screen==='duel'?room:null} rematch={setRoom}
+        findOpponent={()=>{go('HOME');setPopup('match')}}/>}
       {screen === 'ADVENTURE' && <Suspense fallback={<div className="loading" role="status">Đang mở bản đồ…</div>}>
         <Adventure account={account} onHome={onHome} onSettings={onSettings} />
       </Suspense>}
     </div>
     {screen === 'HOME' && notice && <div className="save-note" role="status">{notice}</div>}
     {['profile','quests','shop','medals'].includes(popup)&&<Hub initial={popup} account={account} close={close} signIn={()=>{setPopup('');setShowAuthModal(true)}}/>}
-    {['REACTOR','arcade','daily'].includes(popup)&&<Arcade type={popup} close={close} account={account} start={(mode,duel)=>{setRoom(duel);go(mode)}}/>}
+    {['REACTOR','arcade','daily','match'].includes(popup)&&<Arcade type={popup} close={close} account={account} start={(mode,duel)=>{setRoom(duel);go(mode)}}/>}
     {popup === 'RANK' && <Leaderboard onBack={close} account={account} />}
     {popup === 'HELP' && <Instructions onBack={close} />}
     {showAuthModal && <AuthModal account={account} pending={authPending} initialError={authError}

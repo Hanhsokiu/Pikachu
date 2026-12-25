@@ -15,7 +15,37 @@ import {
   selectTile,
   upgrade,
 } from '../src/utils/rounds.js'
-import { validStart, verify } from '../src/utils/verify.js'
+import { validStart, verify, verifyDuel } from '../src/utils/verify.js'
+import { duelRun } from '../src/player/duels.js'
+
+test('Duel verifies incomplete runs only at the time limit',()=>{
+  const events=trace('duel',15)
+  assert.deepEqual(verifyDuel(15,events,12800),{pairs:32,score:320})
+  assert.throws(()=>verifyDuel(15,events.slice(0,6),2000))
+  assert.equal(verifyDuel(15,events.slice(0,6),120000).pairs,3)
+  assert.equal(verifyDuel(15,[],120000).pairs,0)
+  assert.throws(()=>verifyDuel(15,[[1,99,99]],120000))
+})
+
+test('Duel rewards use room outcome once, with separate draws and streaks',()=>{
+  const room={host:'a',guest:'b',a:32,b:26,starts:'2026-12-25T00:00:00Z',ended:'2026-12-25T00:01:00Z',winner:'a',reason:'finish'}
+  let p=empty()
+  for(let code=1;code<=3;code++){
+    const run=duelRun({...room,code},'a',{matched:32,peak:0,score:320})
+    const action={type:'result',run}
+    p=change(p,action,code)
+    assert.equal(change(p,action,code),p)
+  }
+  const s=summary(p)
+  assert.equal(s.wallet,150)
+  assert.equal(s.xp,60)
+  assert.equal(s.stats.duelStreak,3)
+  const draw=duelRun({...room,code:4,winner:'draw',reason:'photo'},'a',{matched:32,peak:0,score:320})
+  const stats=summary(change(p,{type:'result',run:draw},4))
+  assert.equal(stats.pvp.streak,0)
+  assert.equal(stats.pvp.draws,1)
+  assert.equal(stats.wallet,175)
+})
 import proofs from './solutions.json' with { type: 'json' }
 
 const noon = Date.parse('2026-12-25T05:00:00Z')

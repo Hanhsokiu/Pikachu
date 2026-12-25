@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Art, Panel } from './Ui'
 import { usePlayer } from '../player/usePlayer'
 import { lobby } from '../player/online'
@@ -31,6 +31,12 @@ export default function Arcade({ type, close, account, start }) {
       wait(false)
     }
   }
+  const autoMatch = useEffectEvent(() => join('match'))
+  useEffect(() => {
+    if (type !== 'match') return
+    const timer = setTimeout(autoMatch, 0)
+    return () => clearTimeout(timer)
+  }, [type])
   useEffect(() => {
     if (!room) return
     if (room.guest) {
@@ -136,7 +142,7 @@ export default function Arcade({ type, close, account, start }) {
       {!survival && !daily && (
         <>
           <h3>Đấu đôi · 1 vs 1</h3>
-          <p>Hai người cùng bàn, 120 giây. Ai dọn sạch trước sẽ thắng. Đồng hồ vẫn chạy khi rời tab.</p>
+          <p>Cùng 32 cặp trong 120 giây. Về đích trước sẽ thắng, cách nhau dưới 0,3 giây thì hòa. Hết giờ xét số cặp đã xác thực. Mất kết nối quá 15 giây sẽ xử thua.</p>
           {!account ? <p>Đăng nhập để tạo hoặc vào phòng.</p> : room
             ? (
               <article className='voyage'>

@@ -1,6 +1,7 @@
 import { usePlayer } from '../player/usePlayer'
 import { begin, submit } from '../player/online'
-import { lobby } from '../player/online'
+import { useDuel } from '../player/useDuel'
+import { DuelMeter, DuelOverlay } from './Duel'
 import { choices, powers, upgrade } from '../utils/rounds'
 import { memo, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { accountName } from '../utils/authFlow'
@@ -74,7 +75,7 @@ function Board({ g, effects, pick, deck }) {
   </div>
 }
 
-function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank, race }) {
+function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank }) {
   const [name, setName] = useState(() => account ? accountName(account).slice(0,15) : '')
   const [error, setError] = useState('')
   const paused = g.status === 'pause'
@@ -100,7 +101,6 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
     <div className="score-total"><Glyph name="star" /><CountingScore value={g.score}/></div>
     <p>{clock(g.time)} · {g.overload ? g.waves + ' đợt mới' : g.remaining/2 + ' cặp còn lại'}</p>
     {rank&&<p role="status">{rank}</p>}
-    {race&&<p>{race}</p>}
     {badges.map(b => <div className="earned" key={b}><Glyph name="crown"/>
       {ALL_ACHIEVEMENTS.find(a => a.id === b)?.name}</div>)}
     {paused ? <>
@@ -150,7 +150,7 @@ export default function MatchGame({ difficulty, ...controls }) {
   const {room,account}=controls
   const zen=difficulty==='zen', blitz=difficulty==='blitz'
   const [rank,setRank]=useState('')
-  const [race,setRace]=useState(room)
+  const [quitting,quit]=useState(false)
   const [reaction,emote]=useState('')
   const [g,setGame] = useState(() => {
     if(zen&&p.zen?.game?.difficulty==='zen') {
@@ -161,6 +161,8 @@ export default function MatchGame({ difficulty, ...controls }) {
     return newRound(difficulty,room?.seed,start)
   })
   const current=useRef(g)
+  const duel=useDuel(room,account,current,dispatch,controls.rematch)
+  const {race,connection}=duel
   const countdown=room?Math.max(0,Math.ceil((g.start-Date.now())/1000)):0
   const [ready,setReady]=useState(countdown)
   const log=useRef([])
@@ -169,26 +171,12 @@ export default function MatchGame({ difficulty, ...controls }) {
   function open(game) {
     runId.current=makeId()
     log.current=[]
-    ticket.current=begin(account,{mode:difficulty,seed:game.seed,room:room?.code})
+    if (!room) ticket.current=begin(account,{mode:difficulty,seed:game.seed})
   }
   const init=useEffectEvent(()=>open(g))
   useEffect(()=>{if(!runId.current)init()},[])
-  useEffect(()=>{
-    if(!room||race?.winner)return
-    let active=true
-    const poll=()=>lobby('read',room.code,current.current.matched,reaction).then(r=>{
-      if(active){
-        setRace(r)
-        setRank(v=>v.startsWith('Mất kết nối phòng')?'':v)
-      }
-    }).catch(()=>{if(active)setRank('Mất kết nối phòng · Đang thử lại')})
-    poll()
-    const t=setInterval(poll,2200)
-    return ()=>{active=false;clearInterval(t)}
-  },[room,reaction,race?.winner])
   const host=race?.host===account?.id
   const rival=host?race?.b:race?.a
-  const endRace = race?.winner ? race.winner==='draw'?'Hòa':race.winner===account?.id?'Bạn thắng trận đấu!':'Đối thủ thắng trận':room?'Đợi kết quả đối thủ…':''
   function note(r,c,now=Date.now()) {
     if (!account || zen || log.current.length>=2501) return
     const game=current.current
@@ -234,6 +222,13 @@ export default function MatchGame({ difficulty, ...controls }) {
     }
     if (prev.time < 120 && next.time >= 120 && next.overload) award('survive_120')
     if (prev.score < 500 && next.score >= 500) award('score_500')
+    if (room) {
+      if (prev.status==='play' && next.status!=='play') {
+        const ms=next.status==='won' ? log.current.at(-1)?.[0] : 120000
+        connection.current.finish(log.current,ms)
+      } else if (prev.matched!==next.matched) connection.current.progress()
+      return
+    }
     if (next.status !== prev.status && ['won','lost'].includes(next.status)) {
       const win=next.status==='won'
       if (win&&typeof difficulty==='number') award('first_win')
@@ -259,7 +254,7 @@ export default function MatchGame({ difficulty, ...controls }) {
   const autoPause = useEffectEvent(pause)
   const tick = useEffectEvent(() => {
     if(room&&ready) setReady(Math.max(0,Math.ceil((current.current.start-Date.now())/1000)))
-    commit(advance(current.current,Date.now()))
+    if(!duel.result) commit(advance(current.current,Date.now()))
   })
   useEffect(() => {
     pikachuAudio.setPhase(g.status === 'play' || g.status === 'pause' ? g.status : 'end')
@@ -286,7 +281,7 @@ export default function MatchGame({ difficulty, ...controls }) {
 
   function pick(r,c) {
     const now=Date.now()
-    if(now < current.current.start||current.current.status!=='play')return
+    if(quitting||now < current.current.start||current.current.status!=='play')return
     const {game,effect} = selectTile(current.current,r,c,now)
     if(game.status!=='power'&&!(game.status==='lost'&&!effect))note(r,c,now)
     commit(game,effect)
@@ -311,24 +306,33 @@ export default function MatchGame({ difficulty, ...controls }) {
       <span className={!g.overload && seconds <= 30 ? 'urgent' : ''}>
         <Glyph name="time"/>{zen?'∞':clock(seconds)}
       </span>
-      {room?<button className="ui-disc" aria-label="Biểu cảm" onClick={()=>emote(reaction==='👏'?'🔥':'👏')}>{reaction||'👏'}</button>:<Disc icon="pause" label="Tạm dừng" onClick={pause}/>}
+      {room?<><button className="duel-emoji" aria-label="Biểu cảm" onClick={()=>{
+        const next=reaction==='👏'?'🔥':'👏'
+        emote(next)
+        connection.current.progress(next)
+      }}>{reaction||'👏'}</button><Disc icon="exit" label="Bỏ cuộc" onClick={()=>quit(true)}/></>:<Disc icon="pause" label="Tạm dừng" onClick={pause}/>}
       {!g.overload && !zen && <i style={{width:seconds / g.spec.seconds * 100+'%'}}/>}
     </header>
     <Board g={g} effects={effects} pick={pick} deck={info.equipped.deck}/>
     {ready>0&&<div className="countdown">{ready}</div>}
-    {g.overload ? <Reactor g={g}/> : <>
+    {room ? <>
+      <DuelMeter mine count={g.matched}/>
+      <DuelMeter count={rival} emoji={host?race.b_emoji:race.a_emoji} close={rival>4&&Math.abs(g.matched-rival)<=1}/>
+    </> : g.overload ? <Reactor g={g}/> : <>
       <aside className="pairs-left hud-box"><Art id={1}/><strong>{blitz?'×'+Math.max(1,Math.min(5,g.combo)):g.remaining/2}</strong><span>{blitz?g.fever>g.time?'Fever '+(g.fever-g.time)+'s':'Combo':'Cặp còn lại'}</span></aside>
-      {room?<aside className="mix">{race.winner?endRace:'Đối thủ '+(rival||0)+'/32'} {host?race.b_emoji:race.a_emoji}</aside>:difficulty==='daily'?<aside className="mix">Hôm nay<br/>{g.matched}/32</aside>:<button className="mix" disabled={!g.shuffles} onClick={() => {
+      {difficulty==='daily'?<aside className="mix">Hôm nay<br/>{g.matched}/32</aside>:<button className="mix" disabled={!g.shuffles} onClick={() => {
         const now=Date.now(),active=advance(current.current,now)
         if(active.status==='play')note(-1,0,now)
         commit(shuffleClassic(active))
       }}><Glyph name="shuffle"/>Đảo ô<b>{zen?'∞':g.shuffles}</b></button>}
     </>}
-    {g.status==='power'?<Panel title={'Nâng cấp · '+g.time+'s'} close={controls.onHome}>
+    {room?<DuelOverlay duel={duel} host={host} offset={room.offset} finished={g.status!=='play'}
+      onHome={controls.onHome} findOpponent={controls.findOpponent} quitting={quitting} close={()=>quit(false)}/>
+    :g.status==='power'?<Panel title={'Nâng cấp · '+g.time+'s'} close={controls.onHome}>
       {choices(g).map(id=><button className="arc-card" key={id} onClick={()=>{
         note(-2,id,g.pausedAt);commit(upgrade(g,id,Date.now()))
       }}><Art id={id}/><span><strong>{powers[id][0]}</strong>{powers[id][1]}</span></button>)}
-    </Panel>:g.status !== 'play' && <EndPanel rank={rank} race={endRace} game={g} {...controls} badges={badges} retry={retry}
+    </Panel>:g.status !== 'play' && <EndPanel rank={rank} game={g} {...controls} badges={badges} retry={retry}
       play={() => commit(resume(current.current, Date.now()))} />}
   </main>
 }

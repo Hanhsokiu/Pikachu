@@ -169,6 +169,12 @@ function Profile({ account, signIn }) {
       <button className='ui-action' onClick={signIn}>
         {uid ? 'Quản lý tài khoản' : 'Đăng nhập / Đăng ký'}
       </button>
+      {info.pvp.games>0 && <article className="voyage">
+        <h3>Solo online · {info.pvp.games} trận</h3>
+        <b>{info.pvp.wins} thắng · {info.pvp.draws} hòa · {info.pvp.losses} thua</b>
+        <p>Tỷ lệ thắng {info.pvp.rate}% · Chuỗi thắng {info.pvp.streak} · Kỷ lục {info.pvp.longest}</p>
+        {info.pvp.best && <p>Nhanh nhất {(info.pvp.best/1000).toFixed(2)} giây</p>}
+      </article>}
       <h3>Ván gần đây</h3>
       {!history.length && <p>Hoàn thành ván đầu tiên để xem thống kê.</p>}
       {history.slice(0, 12).map((r) => (
