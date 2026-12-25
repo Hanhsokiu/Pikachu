@@ -2,6 +2,17 @@
 
 Chỉ cần cấu hình một lần cho dự án. Người chơi bấm **Tiếp tục với Google** ở thẻ đăng ký hoặc đăng nhập, chọn tài khoản rồi quay lại game. Google xử lý mật khẩu. Game chỉ dùng thông tin định danh, email và hồ sơ cơ bản.
 
+## Khi bản Vercel chuyển về localhost:3000
+
+1. Mở [Authentication → URL Configuration](https://supabase.com/dashboard/project/ukmqajnrdutqdaguqxxu/auth/url-configuration) trong dự án Supabase của game.
+2. Đặt **Site URL** thành `https://pikachu-improvements.vercel.app/` và bấm **Save changes**.
+3. Trong **Redirect URLs**, chọn **Add URL** và lưu `https://pikachu-improvements.vercel.app/` nếu chưa có. Giữ các địa chỉ phát triển riêng nếu vẫn dùng. Tránh cho phép toàn bộ `*.vercel.app`.
+4. Mở [game trên Vercel](https://pikachu-improvements.vercel.app/) và bắt đầu đăng nhập lại. Nếu dùng email, hãy yêu cầu thư mới và mở trong cùng trình duyệt, thiết bị. Không dùng lại URL chứa mã cũ.
+
+Game gửi địa chỉ trang đang mở cho cả Google, đăng ký email và liên kết đăng nhập. [Supabase dùng Site URL dự phòng](https://supabase.com/docs/guides/auth/redirect-urls) khi địa chỉ yêu cầu không được chấp nhận. Cấu hình này nằm trên Supabase, có hiệu lực độc lập với các lần triển khai Vercel. Giữ nguyên callback của Google ở bước 2.
+
+Để kiểm tra, chạy `npm run check:auth` trong thư mục `pikachu-web`. Lệnh bắt đầu một lượt đăng nhập Google rồi mô phỏng hủy trước khi chọn tài khoản. Lệnh kiểm tra địa chỉ trả về của Supabase, không tạo tài khoản và không gửi email. Vẫn cần đăng nhập thật để xác nhận phiên.
+
 ## 1. Tạo dự án và màn hình xác nhận
 
 1. Đăng nhập [Google Cloud](https://console.cloud.google.com/projectcreate) bằng tài khoản quản lý game. Đặt tên dự án, ví dụ **Noi Cap Adventure**, rồi chọn **Create**. Chọn đúng dự án đó ở thanh trên cùng.
@@ -18,6 +29,7 @@ Mở [Clients](https://console.cloud.google.com/auth/clients) → **Create clien
 
 | Mục trong Google Cloud | Giá trị |
 | --- | --- |
+| Authorized JavaScript origins cho Vercel | `https://pikachu-improvements.vercel.app` |
 | Authorized JavaScript origins | `http://127.0.0.1:5173` |
 | Authorized JavaScript origins nếu dùng localhost | `http://localhost:5173` |
 | Authorized redirect URIs | `https://ukmqajnrdutqdaguqxxu.supabase.co/auth/v1/callback` |
@@ -32,14 +44,15 @@ Chọn **Create**. Lưu **Client ID** và **Client Secret** ở nơi an toàn. C
 2. Dán **Client ID** vào **Client IDs** và **Client Secret** vào **Client Secret**. Đối chiếu **Callback URL** với bước 2. Giữ yêu cầu email và các kiểm tra bảo mật mặc định. Bấm **Save**.
 3. Mở [URL Configuration](https://supabase.com/dashboard/project/ukmqajnrdutqdaguqxxu/auth/url-configuration) → **Redirect URLs → Add URL**. Thêm từng địa chỉ game cần dùng, có dấu gạch chéo cuối.
 
-   - `http://127.0.0.1:5173/`
+   - `https://pikachu-improvements.vercel.app/`
+   - `http://127.0.0.1:5173/` nếu chạy trên máy phát triển
    - `http://localhost:5173/` nếu cũng chạy bằng địa chỉ này
 
-4. Nếu dự án chỉ dùng để thử trên máy này, có thể đặt **Site URL** thành `http://127.0.0.1:5173/`. Nếu đã có website thật, giữ Site URL là địa chỉ HTTPS chính thức. Khi phát hành, thêm tên miền thật vào Google và danh sách [URL cho phép của Supabase](https://supabase.com/docs/guides/auth/redirect-urls). Dùng địa chỉ chính xác và bỏ các địa chỉ thử nghiệm khỏi cấu hình phát hành.
+4. Với dự án này, giữ **Site URL** là `https://pikachu-improvements.vercel.app/` ngay cả khi thử trên máy cá nhân.
 
 ## 4. Kiểm tra bằng Gmail thật
 
-1. Mở [game](http://127.0.0.1:5173/) và tải lại trang. Chọn **Đăng nhập / Đăng ký → Tiếp tục với Google**. Không cần nhập email hoặc mật khẩu trong game.
+1. Mở [game](https://pikachu-improvements.vercel.app/) và tải lại trang. Chọn **Đăng nhập / Đăng ký → Tiếp tục với Google**. Không cần nhập email hoặc mật khẩu trong game.
 2. Chọn Gmail thử nghiệm, đồng ý nếu Google yêu cầu. Kiểm tra tên và email trong game. Tải lại trang để kiểm tra phiên đăng nhập.
 3. Trong [Supabase → Users](https://supabase.com/dashboard/project/ukmqajnrdutqdaguqxxu/auth/users), kiểm tra tài khoản. Đăng xuất rồi đăng nhập lại cùng Gmail để kiểm tra tài khoản cũ.
 
