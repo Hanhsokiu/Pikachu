@@ -1,6 +1,8 @@
-# Bản web thử nghiệm
+# Nối cặp V2 trên trình duyệt
 
-Nhánh `feature/web-v2-mobile` dành cho thử nghiệm trên trình duyệt. Giữ nhánh triển khai chính ở `main`. Không đổi tên miền sản xuất sang bản Preview. Không thêm manifest cài đặt hay service worker.
+[Trang chơi chính](https://pikachu-improvements.vercel.app/) triển khai từ nhánh `main`. Nhánh `feature/web-v2-mobile` dùng để thử trên Preview. Game chạy trên trình duyệt, chưa có chế độ cài đặt PWA.
+
+Ngày 25/12/2026, dự án Supabase hiện tại đã áp dụng migration V2 và triển khai hàm `rank`. **Không chạy lại migration V2 trên dự án này.** Khi thay đổi luật chơi dùng chung, kiểm tra lại cả bản web và hàm `rank` trước khi phát hành.
 
 ## Chơi thử
 
@@ -22,7 +24,7 @@ npm run dev -- --configLoader native
 
 Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`ukmqajnrdutqdaguqxxu`). Dữ liệu khách vẫn tách theo tên miền và trình duyệt. Sao và điểm cũ trên thiết bị có thể nhập ở Hồ sơ khi mở lại trang chính.
 
-## Nâng cấp ngay trên dự án hiện tại
+## Quy trình triển khai V2 lần đầu để đối chiếu
 
 1. Kiểm tra `VITE_SUPABASE_URL` là `https://ukmqajnrdutqdaguqxxu.supabase.co` và giữ khóa công khai cùng dự án ở cả hai môi trường. Giữ nguyên tài khoản, Site URL, Google OAuth, bảng `leaderboard` và `user_achievements`. Không chạy lại `supabase_setup.sql`.
 2. Đăng nhập Supabase CLI trên máy quản trị. Kiểm tra bản sao lưu và xác nhận bốn tên bảng cùng ba tên hàm V2 chưa tồn tại. Chạy đúng một lần [migration V2](supabase/migrations/202612250001_web_game.sql) trong [SQL Editor](https://supabase.com/dashboard/project/ukmqajnrdutqdaguqxxu/sql/new). Nếu có đối tượng trùng tên, dừng để đối chiếu cấu trúc. Toàn bộ migration dùng chung một giao dịch.
@@ -55,4 +57,4 @@ deno check --no-lock --node-modules-dir=none supabase/functions/rank/index.ts
 npm run build -- --configLoader native
 ```
 
-Bộ thử SQL dùng PGlite và tài khoản giả. Bộ mô phỏng chạy 5 kiểu chọn nước trên 488 bàn. Thời gian suy nghĩ là giả định, không phải tỷ lệ thắng của người chơi thật. Cần đo FPS, độ trễ chạm, bộ nhớ, âm thanh và đổi chiều trên iOS và Android thật trước khi phát hành.
+Bộ thử SQL dùng PGlite và tài khoản giả. Bộ mô phỏng chạy 5 kiểu chọn nước trên 488 bàn. Thời gian suy nghĩ là giả định. Cần đo thêm FPS, độ trễ chạm, bộ nhớ, âm thanh và đổi chiều trên thiết bị iOS và Android thật.
