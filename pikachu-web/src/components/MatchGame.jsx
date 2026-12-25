@@ -3,7 +3,9 @@ import { begin, submit } from '../player/online'
 import { useDuel } from '../player/useDuel'
 import { DuelMeter, DuelOverlay } from './Duel'
 import { choices, powers, upgrade } from '../utils/rounds'
-import { memo, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { memo, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
+import MatchFx from './MatchFx'
+import { compactEffects } from './matchPath'
 import { playerName } from '../utils/playerName'
 import { addLeaderboardEntry, leaderboardNameExists } from '../utils/leaderboardUtils'
 import { unlockAchievement, ALL_ACHIEVEMENTS } from '../utils/supabaseClient'
@@ -18,6 +20,7 @@ import { Art, Atmosphere, CountingScore, Confetti, Disc, Glyph, Panel } from './
 const faces = [0,1,2,3,5,6,7,10,12,15,18,19,21,22,30,4,11,16,23,31,32]
 const special = ['', 'Năng lượng', 'Bom', 'Băng', 'Ô nhiễm', 'Bất ổn']
 const marks = ['', 'ϟ', '✹', '❄', '☠', '!']
+const Backdrop = memo(Atmosphere)
 
 const Trails=memo(function Trails({ effects, n }) {
   const particles=document.documentElement.dataset.quality!=='low' && document.documentElement.dataset.motion!=='off'
@@ -44,9 +47,40 @@ const Trails=memo(function Trails({ effects, n }) {
   </svg>
 })
 
+const tileFace = (deck,value) => deck ? (deck+value-1)%36 : faces[value-1]
+const maxTrails = 4
+
+// Keep cleanup of short-lived effects local. Expiring a score must not update the game or HUD.
+const CompactTrails = memo(function CompactTrails({ref,n}) {
+  const [items,setItems] = useState([])
+  const timers = useRef(new Map())
+  useEffect(()=>{
+    const active = timers.current
+    return ()=>active.forEach(clearTimeout)
+  },[])
+  useImperativeHandle(ref,()=>({
+    show(effect) {
+      const active = timers.current
+      if (active.size >= maxTrails) {
+        const oldest = active.keys().next().value
+        clearTimeout(active.get(oldest))
+        active.delete(oldest)
+      }
+      setItems(list=>[...list,effect].slice(-maxTrails))
+      active.set(effect.id,setTimeout(()=>{
+        active.delete(effect.id)
+        setItems(list=>list.filter(item=>item.id!==effect.id))
+      },460))
+    }
+  }),[])
+  return items.map(effect=>
+    <MatchFx key={effect.id} path={effect.path} rows={n} cols={n} effect={effect}/>)
+})
+
 const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
-  if (!value) return <span className="empty-slot" />
-  const face = deck?(deck+value-1)%36:faces[value - 1]
+  // Keep the grid slot alive across matches and waves, including under a moving finger.
+  if (!value) return <button className="empty-slot" disabled aria-hidden="true"><Face face={0}/></button>
+  const face = tileFace(deck,value)
   const label = names[face] + (type ? ' · ' + special[type] : '')
   return <button data-r={r} data-c={c} data-value={value}
     aria-label={label} aria-pressed={selected} title={type ? label : undefined}
@@ -63,7 +97,7 @@ const TileRow = memo(function TileRow({r,values,types,selected,misses,deck}) {
 }, (a,b)=>a.r===b.r && a.deck===b.deck && a.selected===b.selected && a.misses===b.misses &&
   a.values.length===b.values.length && a.values.every((v,i)=>v===b.values[i] && a.types[i]===b.types[i]))
 
-function Board({ g, effects, pick, deck }) {
+function Board({ g, effects, pick, deck, trails, compact }) {
   const n = g.side - 2
   const wrong=[]
   for(const effect of effects) for(const p of effect.wrong || []) wrong[p.r]=(wrong[p.r]||0)|(1<<(p.c-1))
@@ -78,7 +112,7 @@ function Board({ g, effects, pick, deck }) {
           <TileRow key={y} deck={deck} r={y+1} values={row} types={g.specialType[y+1]}
             misses={wrong[y+1]||0} selected={g.selected?.r===y+1?g.selected.c:0}/>)}
       </div>
-      <Trails effects={effects} n={n}/>
+      {compact ? <CompactTrails key={g.start} ref={trails} n={n}/> : <Trails effects={effects} n={n}/>}
     </div>
   </div>
 }
@@ -127,7 +161,7 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
   </Panel>
 }
 
-function Reactor({ g }) {
+function Reactor({ g, compact }) {
   const space = (g.side - 2) ** 2 - g.remaining
   const ready = space >= 24
   const praise = ['', '', 'Khéo lắm!', 'Tuyệt vời!', 'Siêu tốc!', 'Đỉnh cao!'][Math.min(5,g.combo)]
@@ -140,7 +174,7 @@ function Reactor({ g }) {
     </aside>
     <aside className="wave-side">
       <section className={'hud-box' + (g.combo >= 5 ? ' max-combo' : '')}>
-        <span key={'praise'+g.combo}>{praise || 'Combo'}</span><strong key={g.combo}>{g.combo ? '×'+Math.min(5,g.combo) : '—'}</strong>
+        <span key={compact?'praise':'praise'+g.combo}>{praise || 'Combo'}</span><strong key={compact?'combo':g.combo}>{g.combo ? '×'+Math.min(5,g.combo) : '—'}</strong>
         <small>{g.combo} cặp liên tiếp</small>
         {!!g.combo && <i key={'bar'+g.lastMatch} className="streak" />}
       </section>
@@ -191,6 +225,8 @@ export default function MatchGame({ difficulty, ...controls }) {
     log.current.push([Math.max(0,now-game.start),r,c])
   }
   const [effects,setEffects] = useState([])
+  const trails = useRef(null)
+  const [compact] = useState(compactEffects)
   const [badges,setBadges] = useState([])
   const timers = useRef(new Set())
   const serial = useRef(0)
@@ -216,12 +252,17 @@ export default function MatchGame({ difficulty, ...controls }) {
     if (next.overload) pikachuAudio.intensity(intensityFor(next.pressure), next.freeze > 0)
     if (effect) {
       const id = ++serial.current
-      setEffects(items => [...items, { ...effect, id }])
-      const timer = setTimeout(() => {
-        timers.current.delete(timer)
-        setEffects(items => items.filter(item => item.id !== id))
-      }, effect.wrong ? 310 : 680)
-      timers.current.add(timer)
+      if (!effect.wrong && trails.current) {
+        const {r,c} = effect.points[0]
+        trails.current.show({...effect,id,face:tileFace(info.equipped.deck,prev.matrix[r][c])})
+      } else {
+        setEffects(items => [...items, { ...effect, id }])
+        const timer = setTimeout(() => {
+          timers.current.delete(timer)
+          setEffects(items => items.filter(item => item.id !== id))
+        }, effect.wrong ? 310 : 680)
+        timers.current.add(timer)
+      }
       if (!effect.wrong) {
         buzz()
         if (next.overload && next.combo === 5) award('combo_5')
@@ -307,10 +348,10 @@ export default function MatchGame({ difficulty, ...controls }) {
   const tint = g.pressure > 75 ? '#58eeff' : g.pressure > 50 ? '#c48aff' : g.pressure > 25 ? '#ffac37' : '#ff534c'
   return <main className={'match ' + (g.overload ? 'reactor' : 'garden')+(g.fever>g.time?' fever':'') + (g.status === 'pause' ? ' waiting' : '')}
     style={{'--tint':tint}}>
-    <Atmosphere kind={g.overload ? 'electric' : 'forest'}/>
+    <Backdrop kind={g.overload ? 'electric' : 'forest'}/>
     <header className="game-bar">
       <strong>{g.overload ? difficulty==='evolve'?'Tiến hóa':'Overload' : g.spec.name}</strong>
-      <span key={g.score}><Glyph name="star"/>{number(g.score)}</span>
+      <span key={compact?'score':g.score}><Glyph name="star"/>{number(g.score)}</span>
       <span className={!g.overload && seconds <= 30 ? 'urgent' : ''}>
         <Glyph name="time"/>{zen?'∞':clock(seconds)}
       </span>
@@ -321,12 +362,12 @@ export default function MatchGame({ difficulty, ...controls }) {
       }}>{reaction||'👏'}</button><Disc icon="exit" label="Bỏ cuộc" onClick={()=>quit(true)}/></>:<Disc icon="pause" label="Tạm dừng" onClick={pause}/>}
       {!g.overload && !zen && <i style={{width:seconds / g.spec.seconds * 100+'%'}}/>}
     </header>
-    <Board g={g} effects={effects} pick={pick} deck={info.equipped.deck}/>
+    <Board g={g} effects={effects} pick={pick} deck={info.equipped.deck} trails={trails} compact={compact}/>
     {ready>0&&<div className="countdown">{ready}</div>}
     {room ? <>
       <DuelMeter mine count={g.matched}/>
       <DuelMeter count={rival} emoji={host?race.b_emoji:race.a_emoji} close={rival>4&&Math.abs(g.matched-rival)<=1}/>
-    </> : g.overload ? <Reactor g={g}/> : <>
+    </> : g.overload ? <Reactor g={g} compact={compact}/> : <>
       <aside className="pairs-left hud-box"><Art id={1}/><strong>{blitz?'×'+Math.max(1,Math.min(5,g.combo)):g.remaining/2}</strong><span>{blitz?g.fever>g.time?'Fever '+(g.fever-g.time)+'s':'Combo':'Cặp còn lại'}</span></aside>
       {difficulty==='daily'?<aside className="mix">Hôm nay<br/>{g.matched}/32</aside>:<button className="mix" disabled={!g.shuffles} onClick={() => {
         const now=Date.now(),active=advance(current.current,now)

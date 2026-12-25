@@ -42,6 +42,10 @@ export function installLens() {
       }
     }
   }
+  function finishTouch(e) {
+    // Avoid a second hit test and synthesized click on the newly cleared grid.
+    if (e.cancelable && handled?.board===e.currentTarget) e.preventDefault()
+  }
   function down(e) {
     if(!e.isPrimary) return
     handled=null
@@ -49,6 +53,9 @@ export function installLens() {
     if(e.pointerType!=='touch' && e.pointerType!=='pen') return
     const board=e.target.closest(selector)
     if (!board) return
+    // The board already resolves the gesture on pointerup. Skip compatibility mouse events.
+    if(e.cancelable) e.preventDefault()
+    if(e.pointerType==='touch') board.addEventListener('touchend',finishTouch,{once:true,passive:false})
     const {clientX:x,clientY:y}=e
     const cols=Number(board.dataset.cols || board.dataset.size)
     const rows=Number(board.dataset.rows || cols)

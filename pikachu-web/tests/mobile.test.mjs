@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gridIndex} from '../src/components/lens.js'
+import {matchPath} from '../src/components/matchPath.js'
 import {newRound,selectTile} from '../src/utils/rounds.js'
 import {getConnectionPath,hasAvailableMoves} from '../src/utils/pikachuEngine.js'
 
@@ -40,4 +41,30 @@ test('Fast move detection still finds a route round the rim and rejects mismatch
   assert.equal(getConnectionPath(m,4,5,{r:1,c:1},{r:1,c:3}).length,4)
   m[1][3]=6
   assert.equal(hasAvailableMoves(m,4,5),false)
+})
+
+test('Compact effects follow the outside gutter in order and transpose with Adventure',()=>{
+  const path=[{r:1,c:4},{r:0,c:4},{r:0,c:1},{r:1,c:1}]
+  for(const vertical of [false,true]){
+    const {segments,ends}=matchPath(path,vertical?4:2,vertical?2:4,vertical)
+    assert.deepEqual(ends,vertical
+      ? [{left:'25%',top:'87.5%'},{left:'25%',top:'12.5%'}]
+      : [{left:'87.5%',top:'25%'},{left:'12.5%',top:'25%'}])
+    assert.deepEqual(segments.map(s=>s.style.transformOrigin),vertical
+      ? ['right','bottom','left'] : ['bottom','right','top'])
+    assert.equal(segments[1].style[vertical?'left':'top'],'-8.5%')
+    let time=0
+    for(const {style} of segments){
+      assert.ok(Math.abs(parseFloat(style.animationDelay)-time)<.001)
+      time+=parseFloat(style.animationDuration)
+    }
+    assert.ok(time>0 && time<=100)
+  }
+})
+
+test('The longest multi-turn connection finishes drawing before the tiles disappear',()=>{
+  const {segments}=matchPath([{r:14,c:1},{r:14,c:15},{r:1,c:15},{r:1,c:14}],14,14)
+  const last=segments.at(-1).style
+  assert.equal(last.transformOrigin,'right')
+  assert.ok(Math.abs(parseFloat(last.animationDelay)+parseFloat(last.animationDuration)-100)<.001)
 })

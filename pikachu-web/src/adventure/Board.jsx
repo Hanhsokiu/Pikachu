@@ -1,4 +1,6 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
+import MatchFx from '../components/MatchFx'
+import { compactEffects } from '../components/matchPath'
 import { worlds, names } from './levels'
 import { Face } from './Parts'
 
@@ -24,6 +26,7 @@ function Trace({ line, rows, cols, vertical }) {
 }
 
 export default memo(function Board({ level, cells, selection, wrong, hint, pending, send, vertical }) {
+  const [compact] = useState(compactEffects)
   const rows = vertical ? level.cols : level.rows
   const cols = vertical ? level.rows : level.cols
   const col = i => vertical ? Math.floor(i / level.cols) : i % level.cols
@@ -32,7 +35,7 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
   const match = pending || hint
   const reveal = level.id === 1 && cells.every(Boolean) && selection === null && !match
   return <div className="adv-frame" style={{ '--cols': cols, '--rows': rows }}>
-    <div className="adv-grid" data-rows={rows} data-cols={cols} role="group" aria-label="Bàn ghép đôi">
+    <div className={compact?'adv-grid compact':'adv-grid'} data-rows={rows} data-cols={cols} role="group" aria-label="Bàn ghép đôi">
       {cells.map((cell, i) => !cell && <div className="adv-slot" key={'space' + i}
         style={{ gridColumn: col(i) + 1, gridRow: row(i) + 1 }} />)}
       {cells.map((cell, i) => {
@@ -57,8 +60,12 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
           </span>
         </button>
       })}
-      {pending && <Trace line={pending.line} rows={rows} cols={cols} vertical={vertical} />}
+      {pending && (compact
+        ? <MatchFx path={pending.line} rows={rows} cols={cols} vertical={vertical}/>
+        : <Trace line={pending.line} rows={rows} cols={cols} vertical={vertical} />)}
     </div>
     {[0,1,2,3].map(i => <i className={'adv-gem g' + i} key={i} />)}
   </div>
-})
+}, (a,b) => a.level===b.level && a.cells===b.cells && a.selection===b.selection &&
+  a.wrong===b.wrong && a.hint===b.hint && a.pending?.line===b.pending?.line &&
+  a.send===b.send && a.vertical===b.vertical)
