@@ -8,6 +8,7 @@
     "build": "vite build",
     "check:auth": "node scripts/check-auth.mjs",
     "test": "node --test tests/*.test.mjs",
+    "balance": "node scripts/balance.mjs",
     "adventure:generate": "node scripts/adventure.mjs",
     "lint": "eslint .",
     "preview": "vite preview"

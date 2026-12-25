@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { levels, worlds } from './levels'
-import { loadProgress, saveProgress } from './progress'
+import { usePlayer } from '../player/usePlayer'
 import Round from './Round'
 import { Face, Icon, Stars } from './Parts'
 import { Atmosphere } from '../components/Ui'
@@ -20,17 +20,19 @@ const trail = points.slice(1).map(([x,y], i) => {
 function MapScreen({ current, change, progress, onHome, enter, saved }) {
   const unlocked = Math.min(levels.length, Object.keys(progress).length + 1)
   const first = current * 10 + 1
+  const {info}=usePlayer()
   const stars = Object.values(progress).reduce((sum, entry) => sum + entry.stars, 0)
   const locked = unlocked < first
+  useEffect(()=>{document.querySelector('.adv-mapfoot [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})},[current])
   const next = Math.min(unlocked, first + 9)
   const cleared = !!progress[first + 9]
   return <section className="adv-map">
     <div className="adv-mapbar">
       <button className="adv-disc" aria-label="Trang chủ" onClick={onHome}><Icon name="home" /></button>
-      <div className="adv-counter"><Icon name="star" /> {stars} / 150</div>
+      <div className="adv-counter"><Icon name="star" /> {stars} / 300</div>
     </div>
     <header>
-      <div>✦ THẾ GIỚI 0{current + 1} ✦</div>
+      <div>✦ THẾ GIỚI {String(current+1).padStart(2,'0')} ✦</div>
       <h1>{worlds[current].title}</h1>
     </header>
     <div className="adv-route" key={current}>
@@ -54,7 +56,7 @@ function MapScreen({ current, change, progress, onHome, enter, saved }) {
           {i === 9 && <Icon name="crown" />}
           {id > unlocked ? <Icon name="lock" /> : id}
           {done && <Stars count={done.stars} />}
-          {active && <span className="adv-pointer">▼</span>}
+          {active && <span className="adv-pointer"><Face face={info.equipped.hero}/></span>}
         </button>
       })}
     </div>
@@ -64,40 +66,44 @@ function MapScreen({ current, change, progress, onHome, enter, saved }) {
           {cleared ? 'Chơi lại màn ' : 'Chơi màn '}{next}</button>}
       <nav aria-label="Chọn thế giới">{worlds.map((w, i) =>
         <button key={w.id} aria-label={w.title} title={w.title} aria-pressed={i === current}
-          onClick={() => change(i)}><Face face={heroes[i]} />
+          onClick={() => change(i)}><Face face={w.hero??heroes[i]} />
           {unlocked <= i * 10 && <Icon name="lock" />}</button>)}</nav>
       {!saved && <strong>Không thể lưu tiến độ trên thiết bị này.</strong>}
     </div>
   </section>
 }
 
-export default function Adventure({ onHome, onSettings }) {
-  const [progress, setProgress] = useState(loadProgress)
-  const [saved, setSaved] = useState(true)
-  const [world, setWorld] = useState(() => Math.min(4, Math.floor(Object.keys(progress).length / 10)))
-  const [round, setRound] = useState(null)
-  const [attempt, setAttempt] = useState(() => Math.floor(Math.random() * 3))
-  function enter(id) {
+export default function Adventure({ account,onHome, onSettings }) {
+  const {p:{progress,save},stored:saved,dispatch,info}=usePlayer()
+  const [resume,setResume]=useState(()=>{
+    const g=save?.game,l=levels[g?.level?.id-1]
+    return l&&g.cells?.length===l.pairs*2&&g.left>0&&g.left<=l.seconds*(g.assist?1500:1000)&&l.id<=Object.keys(progress).length+1
+      ? {...g,level:l,phase:'paused',lastMatch:g.lastMatch??-Infinity} : null
+  })
+  const [world, setWorld] = useState(() => resume?.level.world??Math.min(worlds.length-1, Math.floor(Object.keys(progress).length / 10)))
+  const [round, setRound] = useState(resume?.level.id??null)
+  const [attempt, setAttempt] = useState(() => Math.floor(Math.random() * 5))
+  const [assist,setAssist]=useState(resume?.assist??false)
+  function enter(id,help=false) {
+    setAssist(help)
+    setResume(null)
     setWorld(levels[id - 1].world)
     setRound(id)
     setAttempt(n => n + 1)
   }
-  const onWin = useCallback((id, stars, score) => {
-    const result = saveProgress(progress, id, stars, score)
-    setProgress(result.progress)
-    setSaved(result.saved)
-  }, [progress])
+  const checkpoint = useCallback(game=>dispatch({type:'save',game,at:Date.now()}),[dispatch])
+  const finish = useCallback(run=>dispatch({type:'result',run,at:Date.now()}),[dispatch])
   const scene = worlds[world]
   useEffect(() => {
-    pikachuAudio.setScene(scene.id)
+    pikachuAudio.setScene(info.equipped.music==='auto'?(scene.art||scene.id):info.equipped.music)
     if (!round) pikachuAudio.setPhase('menu')
-  }, [round, scene.id])
+  }, [round, scene, info.equipped.music])
   return <main className={'adventure adv-' + scene.id} style={{ '--scene': 'url(/adventure/' + scene.id + '.webp)' }}>
     <div className="adv-scene" key={scene.id} />
-    <Atmosphere kind={scene.id} />
-    {round ? <Round key={attempt} level={levels[round-1]} variant={attempt} best={progress[round]}
+    <Atmosphere kind={scene.art||scene.id} />
+    {round ? <Round assist={assist} account={account} key={attempt} level={levels[round-1]} variant={attempt} best={progress[round]}
       onSettings={onSettings}
-      onMap={() => setRound(null)} enter={enter} onWin={onWin} saved={saved} />
+      onMap={() => setRound(null)} enter={enter} resume={resume} checkpoint={checkpoint} finish={finish} saved={saved} />
       : <MapScreen current={world} change={setWorld} progress={progress} onHome={onHome} enter={enter} saved={saved} />}
   </main>
 }

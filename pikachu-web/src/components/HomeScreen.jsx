@@ -2,19 +2,19 @@ import { useState } from 'react'
 import { accountName } from '../utils/authFlow'
 import { isOnline } from '../utils/supabaseClient'
 import { pikachuAudio } from '../utils/pikachuAudio'
-import { loadProgress } from '../adventure/progress'
+import { usePlayer } from '../player/usePlayer'
 import { Face } from '../adventure/Parts'
 import { Art, Atmosphere, Disc, Glyph } from './Ui'
 
 const modes = [
   ['ADVENTURE', 'Vượt ải', 'quest'],
   ['DIFFICULTY', 'Cổ điển', 'classic'],
-  ['GAME_OVERLOAD', 'Overload', 'energy'],
+  ['REACTOR', 'Overload', 'energy'],
 ]
-const tools = [['RANK', 'Xếp hạng'], ['MEDALS', 'Thành tựu'], ['HELP', 'Hướng dẫn']]
+const tools = [['RANK', 'Xếp hạng'], ['quests', 'Nhiệm vụ'], ['HELP', 'Hướng dẫn']]
 
 export default function HomeScreen({ go, onAccount, onSettings, account, open, onMute, muted }) {
-  const [progress] = useState(loadProgress)
+  const {p:{progress,claims,save},info}=usePlayer()
   const [cheer, setCheer] = useState(0)
   const count = Object.keys(progress).length
   const stars = Object.values(progress).reduce((sum, p) => sum + p.stars, 0)
@@ -35,10 +35,12 @@ export default function HomeScreen({ go, onAccount, onSettings, account, open, o
     <div className="glints" aria-hidden="true"><i/><i/><i/><i/></div>
     <header className="top-tools">
       <button className="passport" onClick={onAccount}>
-        <span><Face face={4} /></span>
-        <strong>{name}</strong><Glyph name="right" />
+        <span><Face face={info.equipped.hero} /></span>
+        <strong>{account?name+' · '+info.level:name}</strong><Glyph name="right" />
       </button>
-      <Disc icon={muted ? 'mute' : 'sound'} label={muted ? 'Bật âm' : 'Tắt âm'} onClick={onMute} />
+      <button className="passport wallet" aria-label="Cửa hàng" onClick={()=>open('shop')}>🪙 {info.wallet}</button>
+        <button className="ui-disc" aria-label="Hồ sơ" onClick={()=>open('profile')}><Glyph name="crown"/></button>
+        <Disc icon={muted ? 'mute' : 'sound'} label={muted ? 'Bật âm' : 'Tắt âm'} onClick={onMute} />
       <Disc icon="gear" label="Cài đặt" onClick={onSettings} />
     </header>
     <button className="mascot" aria-label="Chào dê phi công" onClick={react}>
@@ -53,17 +55,21 @@ export default function HomeScreen({ go, onAccount, onSettings, account, open, o
         {modes.map(([target, label, style], i) =>
           <button key={target} className={'mode ' + style} onClick={() => go(target)}>
             <Art id={i} /><span className="mode-label">{label}
-              {!i && <small>{count === 50 ? 'Hoàn thành' : 'Màn ' + (count + 1) + '/50'}
-                <Glyph name="star" />{stars}/150</small>}
+              {!i && <small>{save?.game?'Tiếp màn '+save.game.level.id:count === 100 ? 'Hoàn thành' : 'Màn ' + (count + 1) + '/100'}
+                <Glyph name="star" />{stars}/300</small>}
             </span>
             <Glyph name="right" />
           </button>)}
+      </nav>
+      <nav className="quick">
+        <button onClick={()=>open('daily')}><Glyph name="time"/>{info.today.daily?'Đã thắng hôm nay':'Thử thách ngày'}</button>
+        <button onClick={()=>open('arcade')}>Zen · Blitz · PvP <Glyph name="right"/></button>
       </nav>
       <nav className="shortcuts" aria-label="Tiện ích">
         {tools.map(([key, label], i) => <button key={key} onClick={() => {
           pikachuAudio.playSound('click')
           open(key)
-        }}><Art id={i+3} /><span>{label}</span></button>)}
+        }}><Art id={i+3} /><span>{label}{key==='quests'&&!claims[info.day+'-visit']&&' •'}</span></button>)}
       </nav>
     </div>
   </main>

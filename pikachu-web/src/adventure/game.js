@@ -13,9 +13,14 @@ export function start(level, variant = 0) {
   }
 }
 
+export function starGoal(level) {
+  return level.boss ? 30 : level.difficulty >= 7 ? 35 : 40
+}
+
 export function rate(game) {
   if (game.phase !== 'won') return 0
-  if (game.left >= game.level.seconds * 400 && game.hints === game.level.hints) return 3
+  if (game.assist) return 1
+  if (game.left >= game.level.seconds * starGoal(game.level) * 10 && game.hints === game.level.hints) return 3
   return game.left >= game.level.seconds * 200 ? 2 : 1
 }
 
@@ -73,6 +78,11 @@ function advance(g, now) {
 function choose(g, i) {
   const cell = g.cells[i]
   if (!cell) return g
+  if (cell.cover) {
+    const cells = g.cells.slice()
+    cells[i] = {...cell, cover: cell.cover-1}
+    return feedback({...g,cells}, 'bubble')
+  }
   if (cell.lock) {
     return feedback(g, 'click', cell.special === 'lantern'
       ? 'Ghép thêm ' + (3 - g.matched % 3) + ' cặp để mở đèn'
@@ -94,32 +104,42 @@ function choose(g, i) {
     }, 'wrong', g.cells[a].face === cell.face ? 'Đường nối bị chặn' : 'Hai hình khác nhau')
   }
   const extra = [g.cells[a], cell].filter(t => t.special === 'clock').length * 5000
-  const left = Math.min(g.level.seconds * 1000, g.left + extra)
+  const left = Math.min(g.level.seconds * (g.assist?1500:1000), g.left + extra)
   const streak = g.streak + 1
   const bonus = !g.bonus && streak === g.level.combo
   return feedback({
     ...clear, pending: { a, b: i, line, delay: 210 }, left, streak,
-    lastMatch: g.elapsed, score: g.score + 100 + (bonus ? 200 : 0), bonus: g.bonus || bonus,
+    lastMatch: g.elapsed, peak: Math.max(g.peak||0,streak), score: g.score + 100 + (bonus ? 200 : 0), bonus: g.bonus || bonus,
   }, 'match', bonus ? 'Đạt chuỗi! +200 điểm' : extra && left > g.left ? '+' + Math.ceil((left - g.left) / 1000) + ' giây' : '')
 }
 
 export function reduceGame(g, { type, index, now }) {
   if (type === 'play' && ['paused', 'ready'].includes(g.phase)) return { ...g, phase: 'playing', at: now }
   if (g.phase !== 'playing') return g
-  const next = advance(g, now)
+  let next = advance(g, now)
   if (next.phase !== 'playing') return next
   if (type === 'pause') return { ...next, phase: 'paused' }
   // A click on a tile still displaying the old position must not select its replacement.
   if (g.pending) return next
+  if (g.trace && ['cell','hint','shuffle'].includes(type)) {
+    const time=Math.round(next.elapsed+next.matched*210)
+    next={...next,trace:[...g.trace,[time,type==='hint'?-2:type==='shuffle'?-1:index,0]]}
+  }
   if (type === 'cell') return choose(next, index)
   if (type === 'shuffle' && next.shuffles) return swap(next, false)
   if (type === 'hint' && next.hints && !next.hint) {
     const options = moves(next.cells, next.level)
+    // Compare a bounded shortlist so phones need at most eight extra lookaheads.
+    const merit = m => {
+      const after = removePair(next.cells,next.level,next.matched,m.a,m.b)
+      const openings = moves(after,next.level).length
+      return (openings ? 100 : 0) + Math.min(openings,12)*2 - m.line.length
+    }
     const hint = options.find(m => m.a === next.selection || m.b === next.selection) ??
-      options.sort((a, b) => a.line.length - b.line.length)[0]
+      options.slice(0,8).map(m => ({m, value:merit(m)})).sort((a,b) => b.value-a.value)[0]?.m
     if (!hint) return swap(next, true)
-    const cells = next.cells.map((cell, i) => cell?.special === 'bubble' && (hint.a === i || hint.b === i)
-      ? { ...cell, special: '' } : cell)
+    const cells = next.cells.map((cell, i) => cell && (hint.a === i || hint.b === i)
+      ? { ...cell, cover:0, special:cell.special === 'bubble' ? '' : cell.special } : cell)
     return feedback({
       ...next, cells, hints: next.hints - 1, selection: [hint.a, hint.b].includes(next.selection) ? next.selection : null,
       hint, wrong: [], lastMatch: -Infinity, streak: 0,

@@ -4,6 +4,22 @@ export const worlds = [
   { id: 'reef', title: 'Rạn Ngọc', faces: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 3, 28, 2, 5, 6, 16] },
   { id: 'town', title: 'Đêm Hội An', faces: [29, 28, 3, 17, 1, 2, 32, 6, 5, 7, 9, 10, 12, 15, 16, 19, 20, 22, 23, 33] },
   { id: 'moon', title: 'Cung Trăng', faces: [30, 31, 32, 33, 34, 35, 12, 5, 4, 23, 11, 2, 14, 16, 15, 18, 19, 21, 24, 25, 0, 1, 3, 6, 7, 10, 17, 27] },
+  ...[
+    ['dune','Sa Mạc Cổ Đại',9,'sky','Cát phủ','sand'],
+    ['brass','Thành Phố Máy Móc',34,'town','Băng chuyền','belt'],
+    ['sweet','Vương Quốc Kẹo',14,'forest','Kẹo hai lớp','candy'],
+    ['ember','Núi Lửa Huyền Bí',33,'moon','Dung nham','lava'],
+    ['nova','Thiên Hà Vĩnh Cửu',31,'reef','Cổng sao','portal'],
+  ].map(([id,title,hero,art,rule,mechanic],i) => ({
+    id,title,hero,art,rule,mechanic,faces:Array.from({length:36},(_,n)=>(n*7+i*5+hero)%36)
+  })),
+]
+
+export const bosses = [
+  ['Đại Bàng Phong Vân',35,'Đảo gió'],['Cổ Thụ Ngàn Năm',10,'Dây leo'],
+  ['Bạch Tuộc Đại Dương',18,'Bọt sóng'],['Hồ Ly Đèn Lồng',12,'Màn đêm'],
+  ['Nguyệt Long',32,'Bão tuyết'],['Sư Tử Cát',0,'Bão cát'],['Cú Đồng',34,'Đảo gió'],
+  ['Gấu Mật',7,'Kẹo dẻo'],['Phượng Hoàng Lửa',33,'Lửa tràn'],['Kỳ Lân Tinh Tú',31,'Bão sao']
 ]
 
 export const names = [
@@ -68,9 +84,24 @@ export const levels = [
   [10, 12, 24, 350, 3, 2, 8, 'Tinh vân', 'CO6', { ice: 6, bubble: 6 }],
   [10, 14, 26, 405, 3, 2, 9, 'Ngân hà', 'URDL7', { ice: 8, bubble: 8 }],
   [10, 14, 28, 420, 3, 2, 10, 'Đỉnh thiên hà', 'D', { ice: 4, frost: 4, vine: 4, bubble: 6, phases: [[24, 'CO6'], [48, 'URDL4']] }],
+  ...worlds.slice(5).flatMap(({rule},w) => Array.from({length:10},(_,i) => {
+    const rows = i < 6 ? 8 : 10
+    const cols = i < 3 ? 10 : i < 9 ? 12 : 14
+    const pairs = rows * cols / 2
+    const cycles = ['S','D','R','UD5','CO6','L','LD4','C','URDL5','URDL4']
+    const title = i === 9 ? bosses[w+5][0] : rule+' · '+['Khởi hành','Lối nhỏ','Bí mật','Giao lộ','Thử sức','Trạm nghỉ','Rượt đuổi','Bứt phá','Cửa ngõ'][i]
+    return [rows,cols,16+w+i,Math.ceil(pairs*(6.95-i*.14-w*.11)),i<5?3:2,2,
+      Math.min(10,6+Math.floor(i/3)+Math.floor(w/3)),title,cycles[i],{
+        bubble: i%3===2 ? 2 : 0, clock: i===5 || i===9 ? 4 : 0,
+        ice: i>=3 ? 2 : 0, vine: i>=7 ? 2 : 0,
+      }]
+  })),
 ].map(([rows, cols, types, seconds, hints, shuffles, difficulty, title, cycle, rules = {}], index) => ({
-  id: index + 1, world: Math.floor(index / 10), rows, cols, types, seconds, hints,
-  shuffles, difficulty, title, cycle, ...rules, pairs: rows * cols / 2,
+  id: index + 1, world: Math.floor(index / 10), rows, cols, types,
+  seconds:index<50 ? Math.ceil(seconds*[1,1.04,1.04,1.07,1.08][Math.floor(index/10)]) : seconds, hints,
+  shuffles, difficulty, title, cycle, ...rules,
+  boss: (index+1)%10===0 ? bosses[Math.floor(index/10)] : null,
+  mechanic: worlds[Math.floor(index/10)].mechanic, pairs: rows * cols / 2,
 }))
 
 export const directions = {

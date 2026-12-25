@@ -11,7 +11,7 @@ export default function ClassicGame({ choose, start, ...controls }) {
     <h1>Chọn độ khó</h1>
     <section>{difficulties.map((d,i) =>
       <button key={d.category} onClick={() => start(i)} style={{'--i':i}}>
-        <Art id={i+6}/>
+        <Art id={6+Math.min(2,Math.floor(i/2))}/>
         <div><strong>{d.name}</strong>
           <span>{d.size} × {d.size} · {d.size ** 2 / 2} cặp</span>
           <span><Glyph name="time"/>{clock(d.seconds)}<Glyph name="shuffle"/>{d.shuffles}</span>

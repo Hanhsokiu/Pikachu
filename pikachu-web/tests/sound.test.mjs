@@ -7,10 +7,11 @@ import { worlds } from '../src/adventure/levels.js'
 
 test('Every screen has a soundtrack and an ambient loop, all cues are bundled', () => {
   const exists = path => assert.ok(statSync(new URL('../public/sounds/' + path,import.meta.url)).size > 500,path)
-  for (const id of ['home','garden','reactor',...worlds.map(w=>w.id)]) {
+  for (const id of ['home','garden','reactor',...worlds.map(w=>w.art||w.id)]) {
     exists('v2/' + id + '.mp3')
     exists('v2/air/' + soundscapes[id][1] + '.mp3')
   }
+  for (const world of worlds) assert.ok(statSync(new URL('../public/adventure/'+world.id+'.webp',import.meta.url)).size>500)
   for (const cue of ['click','back','pick','match1','match2','match3','match4','wrong','lose','win',
     'ice','bubble','vine','energy','alarm','tick','star','combo','hint','shuffle','wave','lantern']) {
     exists('v2/fx/' + cue + '.wav')

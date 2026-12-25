@@ -45,11 +45,12 @@ export default memo(function Board({ level, cells, selection, wrong, hint, pendi
         return <button type="button" key={cell.id}
           className={'adv-cell ' + state + ' ' + mark + (highlighted && pending ? ' matching' : '')} data-index={i}
           style={{ left: col(i) * 100 / cols + '%', top: row(i) * 100 / rows + '%' }}
-          aria-label={(mark ? labels[mark] + ' · ' : '') + names[face] + ', hàng ' +
+          aria-label={(cell.cover ? 'Chạm gỡ lớp chắn · ' : '') + (mark ? labels[mark] + ' · ' : '') + names[face] + ', hàng ' +
             (row(i) + 1) + ' cột ' + (col(i) + 1)}
           aria-pressed={selection === i} onClick={() => send('cell', i)}>
           <span className="adv-stone">
             <Face face={face} />
+            {cell.cover > 0 && <em className="shell">{cell.cover > 1 ? '×2' : '✧'}</em>}
             {mark && <b aria-hidden="true">{marks[mark]}{cell.lock === 2 && '2'}</b>}
           </span>
         </button>

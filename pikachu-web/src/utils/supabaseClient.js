@@ -138,45 +138,13 @@ export const onAuthChange = (callback) => {
 
 // --- LEADERBOARD HELPERS ---
 
-export const fetchOnlineLeaderboard = async (category, signal) => {
-  if (!isOnline()) return [];
+export async function fetchOnlineLeaderboard(mode,signal,span,peers) {
+  if (!supabase) return null
   try {
-    const { data, error } = await supabase
-      .from('leaderboard')
-      .select('*')
-      .eq('category', category)
-      .order('score', { ascending: false })
-      .order('elapsed_time', { ascending: true })
-      .limit(100)
-      .abortSignal(signal);
-    if (error) throw error;
-    return data;
-  } catch (err) {
-    if (!signal?.aborted) console.warn('Không thể tải bảng xếp hạng.');
-    return null;
-  }
-};
-
-export const addOnlineScore = async (playerName, score, elapsedTime, category) => {
-  if (!isOnline()) return false;
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase
-      .from('leaderboard')
-      .insert({
-        player_name: playerName,
-        score,
-        elapsed_time: elapsedTime,
-        category,
-        user_id: user?.id || null
-      });
-    if (error) throw error;
-    return true;
-  } catch (err) {
-    console.error("Lỗi gửi điểm online:", err);
-    return false;
-  }
-};
+    const {data,error}=await supabase.rpc('standings',{mode,span,peers}).abortSignal(signal)
+    return error?null:data
+  } catch {return null}
+}
 
 // --- ACHIEVEMENTS SYSTEM (UNIFIED ONLINE/OFFLINE) ---
 

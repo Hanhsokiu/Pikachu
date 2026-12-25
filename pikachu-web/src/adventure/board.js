@@ -43,6 +43,11 @@ export function makeBoard(level, { seed, layout }) {
     }
     positions = positions.filter(i => !indexes.includes(i))
   }
+  if (['sand','candy'].includes(level.mechanic)) {
+    for (const i of positions.slice(0, 4 + level.id % 10)) {
+      cells[i].cover = level.mechanic === 'candy' ? 2 : 1
+    }
+  }
   return cells
 }
 
@@ -122,7 +127,36 @@ export function removePair(cells, level, matched, a, b) {
     if (!adjacent(i, a) && !adjacent(i, b)) return cell
     return cell.lock > 1 ? { ...cell, lock: cell.lock - 1 } : unlock(cell)
   })
-  return compact(next, level, gravity(level, matched).direction)
+  let field = compact(next, level, gravity(level, matched).direction)
+  const turn = matched + 1
+  // Only permute geometry here. The offline solver uses exactly these transitions.
+  if (level.mechanic === 'belt' && turn % 3 === 0) {
+    for (let r = 0; r < level.rows; r++) {
+      const row = field.splice(r * level.cols, level.cols)
+      if (r % 2) row.push(row.shift())
+      else row.unshift(row.pop())
+      field.splice(r * level.cols, 0, ...row)
+    }
+  }
+  if (['portal','sand'].includes(level.mechanic) && turn % 5 === 0) {
+    const left = (turn/5 % level.rows) * level.cols
+    const right = field.length - left - 1
+    ;[field[left], field[right]] = [field[right], field[left]]
+  }
+  if (level.mechanic === 'lava' && turn % 4 === 0) {
+    const tile = field.find(c => c && !c.lock && !c.cover)
+    if (tile) field = field.map(c => c === tile ? {...c,cover:1} : c)
+  }
+  if (level.boss && turn % 6 === 0) {
+    if (level.boss[2] === 'Đảo gió') return field.reverse()
+    // Temporary shields can always be peeled by touch, even on the final pair.
+    const targets = field.filter(c => c && !c.lock && !c.cover)
+    const count = turn / level.pairs < .3 ? 1 : turn / level.pairs < .7 ? 2 : 3
+    const hit = new Set(shuffle(targets,randomSource(level.id*100+turn)).slice(0,count))
+    const layers = [4,7].includes(level.world) && count>1 ? 2 : 1
+    field = field.map(c => hit.has(c) ? {...c,cover:layers} : c)
+  }
+  return field
 }
 
 // Preserve holes and modifiers. If locks isolate all paths, free only the

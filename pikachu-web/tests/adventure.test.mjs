@@ -10,6 +10,7 @@ const send = (g, type, now, index) => reduceGame(g, { type, now, index })
 const play = (level, variant = 0) => send(start(level, variant), 'play', 0)
 const pair = (g, a, b, t) => {
   for (const i of [a, b]) {
+    while (g.cells[i].cover) g = send(g, 'cell', t, i)
     if (g.cells[i].special === 'bubble') g = send(g, 'cell', t, i)
     g = send(g, 'cell', t, i)
   }
@@ -18,8 +19,8 @@ const pair = (g, a, b, t) => {
 }
 
 test('All authored and generated boards can be completed without assistance', () => {
-  assert.equal(levels.length, 50)
-  assert.equal(solutions.flat().length, 144)
+  assert.equal(levels.length, 100)
+  assert.equal(solutions.flat().length, 488)
   for (const level of levels) {
     const faces = worlds[level.world].faces.slice(0, level.types)
     assert.equal(new Set(faces).size, level.types)

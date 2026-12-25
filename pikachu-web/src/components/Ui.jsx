@@ -129,6 +129,7 @@ export function Settings({ close, muted, onMute, prefs, update }) {
     <label>Đồ họa<select value={prefs.quality} onChange={e => update('quality', e.target.value)}>
       <option value="auto">Tự động</option><option value="high">Cao</option><option value="low">Tiết kiệm</option>
     </select></label>
+    <label>Giữ để phóng to ô<input type="checkbox" checked={prefs.lens!==false} onChange={e=>update('lens',e.target.checked)}/></label>
     <label>Giảm chuyển động<input type="checkbox" checked={prefs.reduce} onChange={e => update('reduce',e.target.checked)} /></label>
     {'vibrate' in navigator && <label>Rung khi ghép<input type="checkbox" checked={prefs.haptic} onChange={e => update('haptic',e.target.checked)} /></label>}
     {document.fullscreenEnabled && <label>Toàn màn hình<input type="checkbox" checked={full} onChange={fullscreen} /></label>}

@@ -121,45 +121,31 @@ export function getConnectionPath(matrix, row, col, p1, p2) {
   return bestPath;
 }
 
-export function createMatrix(row, col, difficulty) {
-  const matrix = Array(row).fill(null).map(() => Array(col).fill(0));
-  const spawnTime = Array(row).fill(null).map(() => Array(col).fill(0));
-  const specialType = Array(row).fill(null).map(() => Array(col).fill(0));
-
-  let imgCount = 15;
-  if (difficulty === 0) imgCount = 5;
-  else if (difficulty === 1) imgCount = 15;
-  else if (difficulty === 2) imgCount = 21;
-
-  const availablePositions = [];
-  for (let r = 1; r < row - 1; r++) {
-    for (let c = 1; c < col - 1; c++) {
-      availablePositions.push({ r, c });
+// Paint pairs onto successively removable positions. First/last pieces
+// in two rows connect through the rim. Consecutive pieces share a free lane.
+export function createMatrix(row, col, difficulty, random = Math.random, now = Date.now(), types, proof) {
+  const grid = () => Array.from({length:row},()=>Array(col).fill(0))
+  const matrix = grid(), specialType = grid(), spawnTime = grid()
+  const count = types ?? [5,15,21][difficulty] ?? 15
+  const pick = list => list[Math.floor(random()*list.length)]
+  const open = Array.from({length:row-2},(_,r)=>Array.from({length:col-2},(_,c)=>({r:r+1,c:c+1})))
+  for (let left=(row-2)*(col-2); left>=2; left-=2) {
+    const lanes = open.filter(l=>l.length)
+    const first = pick(lanes)
+    let a,b
+    if (lanes.length === 1 || (first.length>1 && random()<.25)) {
+      ;[a,b] = first.splice(Math.floor(random()*(first.length-1)),2)
+    } else {
+      const second = pick(lanes.filter(l=>l!==first))
+      const take = random()<.5 ? 'pop' : 'shift'
+      a=first[take]()
+      b=second[take]()
     }
+    matrix[a.r][a.c] = matrix[b.r][b.c] = 1+Math.floor(random()*count)
+    spawnTime[a.r][a.c] = spawnTime[b.r][b.c] = now
+    proof?.push([a,b])
   }
-
-  const pairsNeeded = Math.floor(availablePositions.length / 2);
-  const pairs = [];
-  for (let i = 0; i < pairsNeeded; i++) {
-    const imageIndex = Math.floor(Math.random() * imgCount) + 1;
-    pairs.push(imageIndex, imageIndex);
-  }
-
-  const now = Date.now();
-  for (const imageIndex of pairs) {
-    if (availablePositions.length === 0) break;
-    const posIndex = Math.floor(Math.random() * availablePositions.length);
-    const p = availablePositions.splice(posIndex, 1)[0];
-    matrix[p.r][p.c] = imageIndex;
-    spawnTime[p.r][p.c] = now;
-    specialType[p.r][p.c] = 0;
-  }
-
-  if (pairsNeeded > 1 && !hasAvailableMoves(matrix, row, col)) {
-    shuffleMatrix(matrix, row, col);
-  }
-
-  return { matrix, spawnTime, specialType };
+  return {matrix,specialType,spawnTime}
 }
 
 export function hasAvailableMoves(matrix, row, col) {
@@ -182,7 +168,7 @@ export function hasAvailableMoves(matrix, row, col) {
   return false;
 }
 
-export function shuffleMatrix(matrix, row, col) {
+export function shuffleMatrix(matrix, row, col, random = Math.random) {
   const values = [];
   const positions = [];
 
@@ -200,7 +186,7 @@ export function shuffleMatrix(matrix, row, col) {
   let success = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     for (let i = values.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       const temp = values[i];
       values[i] = values[j];
       values[j] = temp;
@@ -219,7 +205,7 @@ export function shuffleMatrix(matrix, row, col) {
 
   if (!success) {
     for (let i = values.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       const temp = values[i];
       values[i] = values[j];
       values[j] = temp;
@@ -289,7 +275,7 @@ export function decayTiles(
   infectionState,
   row,
   col,
-  now = Date.now()
+  now = Date.now(), random = Math.random
 ) {
   const tempSpecial = specialType.map(r => [...r]);
 
@@ -331,7 +317,7 @@ export function decayTiles(
     if (nextInfectionStartTime === 0) {
       nextInfectionStartTime = now + 10000;
     } else if (now >= nextInfectionStartTime) {
-      spawnNewInfection(matrix, specialType, spawnTime, spawnCount, row, col, now);
+      spawnNewInfection(matrix, specialType, spawnTime, spawnCount, row, col, now, random);
       nextInfectionStartTime = 0;
     }
   } else if (infectedClustersCount < spawnCount) {
@@ -339,7 +325,7 @@ export function decayTiles(
     if (nextInfectionReplenishTime === 0) {
       nextInfectionReplenishTime = now + 10000;
     } else if (now >= nextInfectionReplenishTime) {
-      spawnNewInfection(matrix, specialType, spawnTime, spawnCount - infectedClustersCount, row, col, now);
+      spawnNewInfection(matrix, specialType, spawnTime, spawnCount - infectedClustersCount, row, col, now, random);
       nextInfectionReplenishTime = 0;
     }
   } else {
@@ -353,7 +339,7 @@ export function decayTiles(
   };
 }
 
-export function spawnNewInfection(matrix, specialType, spawnTime, count, row, col, now = Date.now()) {
+export function spawnNewInfection(matrix, specialType, spawnTime, count, row, col, now = Date.now(), random = Math.random) {
   const dr = [-1, 1, 0, 0];
   const dc = [0, 0, -1, 1];
 
@@ -386,7 +372,7 @@ export function spawnNewInfection(matrix, specialType, spawnTime, count, row, co
 
     const candidates = farTiles.length === 0 ? adjacentTiles : farTiles;
     if (candidates.length > 0) {
-      const index = Math.floor(Math.random() * candidates.length);
+      const index = Math.floor(random() * candidates.length);
       const p = candidates[index];
       specialType[p.r][p.c] = 5;
       spawnTime[p.r][p.c] = now;
@@ -396,7 +382,7 @@ export function spawnNewInfection(matrix, specialType, spawnTime, count, row, co
   }
 }
 
-export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row, col) {
+export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row, col, now = Date.now(), random = Math.random) {
   const tileCount = pairCount * 2;
   const emptyCells = [];
   for (let r = 1; r < row - 1; r++) {
@@ -412,7 +398,7 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
   }
 
   for (let i = emptyCells.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     const temp = emptyCells[i];
     emptyCells[i] = emptyCells[j];
     emptyCells[j] = temp;
@@ -421,14 +407,13 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
   const spawnPoints = emptyCells.slice(0, tileCount);
   const icons = [];
   for (let i = 0; i < pairCount; i++) {
-    icons.push(Math.floor(Math.random() * 15) + 1);
+    icons.push(Math.floor(random() * 15) + 1);
   }
 
   const backupMatrix = matrix.map(r => [...r]);
   let validSpawnFound = false;
 
   for (let attempt = 0; attempt < 10; attempt++) {
-    const now = Date.now();
     for (let i = 0; i < pairCount; i++) {
       const p1 = spawnPoints[i * 2];
       const p2 = spawnPoints[i * 2 + 1];
@@ -439,7 +424,7 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
       spawnTime[p1.r][p1.c] = now;
       spawnTime[p2.r][p2.c] = now;
 
-      const randSpecial = Math.floor(Math.random() * 100);
+      const randSpecial = Math.floor(random() * 100);
       if (randSpecial < 3) {
         specialType[p1.r][p1.c] = 1;
         specialType[p2.r][p2.c] = 1;
@@ -463,20 +448,19 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
         matrix[r] = [...backupMatrix[r]];
       }
       for (let i = emptyCells.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(random() * (i + 1));
         const temp = emptyCells[i];
         emptyCells[i] = emptyCells[j];
         emptyCells[j] = temp;
       }
       spawnPoints.splice(0, tileCount, ...emptyCells.slice(0, tileCount));
       for (let i = 0; i < pairCount; i++) {
-        icons[i] = Math.floor(Math.random() * 15) + 1;
+        icons[i] = Math.floor(random() * 15) + 1;
       }
     }
   }
 
   if (!validSpawnFound) {
-    const now = Date.now();
     for (let i = 0; i < pairCount; i++) {
       const p1 = spawnPoints[i * 2];
       const p2 = spawnPoints[i * 2 + 1];
@@ -487,15 +471,14 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
       specialType[p1.r][p1.c] = 0;
       specialType[p2.r][p2.c] = 0;
     }
-    shuffleMatrix(matrix, row, col);
+    shuffleMatrix(matrix, row, col, random);
   }
 
   return true;
 }
 
-export function cleanseUnstableTiles(matrix, specialType, spawnTime, row, col) {
+export function cleanseUnstableTiles(matrix, specialType, spawnTime, row, col, now = Date.now()) {
   let cleansedCount = 0;
-  const now = Date.now();
   for (let r = 1; r < row - 1; r++) {
     for (let c = 1; c < col - 1; c++) {
       if (matrix[r][c] !== 0 && specialType[r][c] === 5) {

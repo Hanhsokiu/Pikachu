@@ -1,0 +1,41 @@
+import { supabase } from '../utils/supabaseClient'
+
+export async function request(body) {
+  if (!supabase) throw Error('offline')
+  const { data, error } = await supabase.functions.invoke('rank', {
+    body,
+    signal: AbortSignal.timeout(10000),
+  })
+  if (error || !data || data.error) throw Error('unavailable')
+  return data
+}
+export function begin(user, options) {
+  if (!user || options.mode === 'zen') return Promise.resolve(null)
+  return request({ action: 'begin', ...options }).catch(() => null)
+}
+export async function submit(user, ticket, events, duration) {
+  try {
+    const session = await ticket
+    if (!session) return null
+    return await request({
+      action: 'finish',
+      ticket: session.id,
+      events,
+      duration: Math.round(duration),
+      name: (user.user_metadata?.display_name?.trim() || 'Người chơi ' + user.id.slice(0, 5)).slice(0, 20),
+    })
+  } catch {
+    return null
+  }
+}
+
+export async function lobby(action, code = '', pairs = 0, emote = '') {
+  const { data, error } = await supabase.rpc('race', {
+    op: action,
+    room_code: code,
+    progress: pairs,
+    reaction: emote,
+  })
+  if (error || !data) throw Error('room')
+  return { ...data, offset: Date.parse(data.server_time) - Date.now() }
+}

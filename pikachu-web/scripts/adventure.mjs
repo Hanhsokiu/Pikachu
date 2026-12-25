@@ -92,11 +92,11 @@ function candidate(level, seed) {
 function variants(level) {
   if (templates[level.id]) return [authored(level)]
   const boards = []
-  for (let i = 0; i < 2000 && boards.length < 3; i++) {
+  for (let i = 0; i < 2000 && boards.length < 5; i++) {
     const board = candidate(level, level.id * 10000 + i)
     if (board) boards.push(board)
   }
-  if (boards.length !== 3) throw new Error('No playable set for ' + level.id)
+  if (boards.length !== 5) throw new Error('No playable set for ' + level.id)
   return boards
 }
 

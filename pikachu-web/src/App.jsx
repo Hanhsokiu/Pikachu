@@ -3,8 +3,13 @@ import '@fontsource-variable/nunito';
 import './adventure/adventure.css';
 import './App.css';
 import './play.css';
+import './voyage.css'
+import { Player, useProfile } from './player/usePlayer'
+import Hub from './player/Hub'
+import Arcade from './components/Arcade'
+import MatchGame from './components/MatchGame'
+import { installLens } from './components/lens'
 import { Panel, Settings } from './components/Ui';
-import { Collection } from './components/Collection';
 import { pikachuAudio } from './utils/pikachuAudio';
 import Instructions from './components/Instructions';
 import Leaderboard from './components/Leaderboard';
@@ -12,11 +17,26 @@ import ClassicGame from './components/ClassicGame';
 import OverloadGame from './components/OverloadGame';
 import AuthModal from './components/AuthModal';
 import HomeScreen from './components/HomeScreen';
-import { authResult, onAuthChange } from './utils/supabaseClient';
+import { authResult, onAuthChange, isOnline } from './utils/supabaseClient';
 
 const Adventure = lazy(() => import('./adventure/Adventure'));
 
 export default function App() {
+  const [account, setAccount] = useState(undefined)
+  useEffect(() => {
+    const cancel=onAuthChange(user=>setAccount(user))
+    const timeout=setTimeout(()=>setAccount(v=>v??null),2000)
+    return ()=>{cancel();clearTimeout(timeout)}
+  }, [])
+  if (account===undefined && isOnline()) return <div className="loading">Đang mở game…</div>
+  return <Session key={account?.id||'guest'} account={account}/>
+}
+
+function Session({account}) {
+  const player=useProfile(account?.id)
+  const {equipped}=player.info
+  const [room,setRoom]=useState(null)
+  useEffect(installLens,[])
   const [screen, setScreen] = useState('HOME');
   const [difficulty, setDifficulty] = useState(0);
   const [popup, setPopup] = useState('');
@@ -31,8 +51,7 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(Boolean(authResult));
   const [authPending, setAuthPending] = useState(Boolean(authResult));
   const [authError, setAuthError] = useState(null);
-  const [account, setAccount] = useState(null);
-  useEffect(() => onAuthChange(setAccount), []);
+
   useEffect(() => {
     if (!authResult) return;
     let active = true;
@@ -52,8 +71,9 @@ export default function App() {
   })
   useEffect(() => {
     const low = prefs.quality === 'low' || (prefs.quality === 'auto' &&
-      (navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4))
+      (navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 || matchMedia('(pointer:coarse)').matches || navigator.connection?.saveData))
     const root = document.documentElement.dataset
+    root.lens=prefs.lens===false?'off':'on'
     root.quality = low ? 'low' : 'high'
     root.motion = prefs.reduce ? 'off' : 'on'
     root.haptic = prefs.haptic ? 'on' : 'off'
@@ -63,8 +83,9 @@ export default function App() {
   useEffect(() => {
     if (screen === 'ADVENTURE') return
     if (screen === 'HOME' || screen === 'DIFFICULTY') pikachuAudio.setPhase('menu')
-    pikachuAudio.setScene(screen === 'HOME' ? 'home' : screen === 'GAME_OVERLOAD' ? 'reactor' : 'garden')
-  }, [screen])
+    pikachuAudio.setScene(equipped.music!=='auto'?equipped.music:screen==='HOME'?'home':
+      ['GAME_OVERLOAD','evolve','blitz'].includes(screen)?'reactor':screen==='zen'?'reef':'garden')
+  }, [screen,equipped.music])
   useEffect(() => {
     pikachuAudio.setOverlay(Boolean(popup || showAuthModal || showSettingsModal))
   }, [popup, showAuthModal, showSettingsModal])
@@ -77,28 +98,30 @@ export default function App() {
   const onSettings = () => { pikachuAudio.playSound('click'); setShowSettingsModal(true) }
   const close = () => { pikachuAudio.playSound('back'); setPopup('') }
   const controls = { onHome, onSettings, account, notify }
-  return <div className="app-container">
+  return <Player.Provider value={player}><div className="app-container" data-beam={equipped.beam} data-frame={equipped.frame} data-skin={equipped.skin}>
     <div key={screen} className={'screen ' + screen}>
-      {screen === 'HOME' && <HomeScreen go={go} account={account} muted={isMuted} onMute={onMute}
-        open={setPopup} onSettings={onSettings} onAccount={() => setShowAuthModal(true)} />}
+      {screen === 'HOME' && <HomeScreen go={to=>to==='REACTOR'?setPopup('REACTOR'):go(to)} account={account} muted={isMuted} onMute={onMute}
+        open={setPopup} onSettings={onSettings} onAccount={() => account?setPopup('profile'):setShowAuthModal(true)} />}
       {screen === 'DIFFICULTY' && <ClassicGame choose onHome={onHome} start={id => {
         setDifficulty(id)
         go('GAME_CLASSIC')
       }} />}
       {screen === 'GAME_CLASSIC' && <ClassicGame {...controls} difficulty={difficulty} />}
       {screen === 'GAME_OVERLOAD' && <OverloadGame {...controls} />}
+      {['zen','evolve','daily','blitz','duel'].includes(screen)&&<MatchGame {...controls} difficulty={screen} room={screen==='duel'?room:null}/>}
       {screen === 'ADVENTURE' && <Suspense fallback={<div className="loading" role="status">Đang mở bản đồ…</div>}>
-        <Adventure onHome={onHome} onSettings={onSettings} />
+        <Adventure account={account} onHome={onHome} onSettings={onSettings} />
       </Suspense>}
     </div>
     {screen === 'HOME' && notice && <div className="save-note" role="status">{notice}</div>}
+    {['profile','quests','shop','medals'].includes(popup)&&<Hub initial={popup} account={account} close={close} signIn={()=>{setPopup('');setShowAuthModal(true)}}/>}
+    {['REACTOR','arcade','daily'].includes(popup)&&<Arcade type={popup} close={close} account={account} start={(mode,duel)=>{setRoom(duel);go(mode)}}/>}
     {popup === 'RANK' && <Leaderboard onBack={close} account={account} />}
     {popup === 'HELP' && <Instructions onBack={close} />}
-    {popup === 'MEDALS' && <Panel title="Bộ sưu tập" close={close}><Collection account={account} /></Panel>}
     {showAuthModal && <AuthModal account={account} pending={authPending} initialError={authError}
       onClose={() => { setShowAuthModal(false); setAuthError(null) }} />}
     {showSettingsModal && <Settings muted={isMuted} onMute={onMute}
       close={() => setShowSettingsModal(false)} prefs={prefs}
       update={(key, value) => setPrefs(p => ({ ...p, [key]: value }))} />}
-  </div>
+  </div></Player.Provider>
 }

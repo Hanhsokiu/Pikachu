@@ -3,35 +3,9 @@ import { pikachuAudio } from '../utils/pikachuAudio';
 
 // Helper to get all entries
 export function getLeaderboardEntries() {
-  const data = localStorage.getItem('pikachu_leaderboard');
-  if (data) {
-    try {
-      return JSON.parse(data);
-    } catch (e) {
-      console.error('Failed to parse leaderboard:', e);
-    }
-  }
-
-  const initial = {
-    classic_easy: [
-      { name: 'MINH ANH', score: 180, time: 124 },
-      { name: 'DUC HUY', score: 150, time: 142 }
-    ],
-    classic_normal: [
-      { name: 'XUAN BACH', score: 320, time: 198 },
-      { name: 'HOAI NAM', score: 280, time: 215 }
-    ],
-    classic_hard: [
-      { name: 'PHUONG THAO', score: 480, time: 172 },
-      { name: 'TUAN PHONG', score: 420, time: 195 }
-    ],
-    overload: [
-      { name: 'THE LINH', score: 1050, time: 265 },
-      { name: 'QUOC ANH', score: 850, time: 210 }
-    ]
-  };
-  localStorage.setItem('pikachu_leaderboard', JSON.stringify(initial));
-  return initial;
+  try {
+    return JSON.parse(localStorage.getItem('pikachu_leaderboard'))??{}
+  } catch { return {} }
 }
 
 export function addLeaderboardEntry(category, name, score, time) {

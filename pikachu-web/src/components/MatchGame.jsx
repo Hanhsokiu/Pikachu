@@ -1,11 +1,15 @@
+import { usePlayer } from '../player/usePlayer'
+import { begin, submit } from '../player/online'
+import { lobby } from '../player/online'
+import { choices, powers, upgrade } from '../utils/rounds'
 import { memo, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { accountName } from '../utils/authFlow'
 import { addLeaderboardEntry, leaderboardNameExists } from '../utils/leaderboardUtils'
-import { isOnline, addOnlineScore, unlockAchievement, ALL_ACHIEVEMENTS } from '../utils/supabaseClient'
+import { unlockAchievement, ALL_ACHIEVEMENTS } from '../utils/supabaseClient'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { intensityFor, matchSounds } from '../utils/gameSounds'
 import { newRound, advance, selectTile, resume, shuffleClassic } from '../utils/rounds'
-import { clock, number, buzz } from '../utils/format'
+import { clock, number, buzz, runId as makeId } from '../utils/format'
 import { Face } from '../adventure/Parts'
 import { names } from '../adventure/levels'
 import { Art, Atmosphere, CountingScore, Confetti, Disc, Glyph, Panel } from './Ui'
@@ -38,9 +42,9 @@ function Trails({ effects, n }) {
   </svg>
 }
 
-const Tile = memo(function Tile({ r, c, value, type, selected, wrong }) {
+const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   if (!value) return <span className="empty-slot" />
-  const face = faces[value - 1]
+  const face = deck?(deck+value-1)%36:faces[value - 1]
   const label = names[face] + (type ? ' · ' + special[type] : '')
   return <button data-r={r} data-c={c} data-value={value}
     aria-label={label} aria-pressed={selected} title={type ? label : undefined}
@@ -50,7 +54,7 @@ const Tile = memo(function Tile({ r, c, value, type, selected, wrong }) {
   </button>
 })
 
-function Board({ g, effects, pick }) {
+function Board({ g, effects, pick, deck }) {
   const n = g.side - 2
   const wrong = effects.flatMap(e => e.wrong || [])
   function click(event) {
@@ -61,7 +65,7 @@ function Board({ g, effects, pick }) {
     <div className="pair-frame">
       <div className="pair-grid" key={g.shuffled} onClick={click}>
         {g.matrix.slice(1,-1).map((row,y) => row.slice(1,-1).map((value,x) =>
-          <Tile key={y*n+x} r={y+1} c={x+1} type={g.specialType[y+1][x+1]} value={value}
+          <Tile deck={deck} key={y*n+x} r={y+1} c={x+1} type={g.specialType[y+1][x+1]} value={value}
             wrong={wrong.some(p => p.r === y+1 && p.c === x+1)}
             selected={g.selected?.r === y+1 && g.selected.c === x+1} />))}
       </div>
@@ -70,15 +74,15 @@ function Board({ g, effects, pick }) {
   </div>
 }
 
-function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify }) {
+function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank, race }) {
   const [name, setName] = useState(() => account ? accountName(account).slice(0,15) : '')
   const [error, setError] = useState('')
   const paused = g.status === 'pause'
   const won = g.status === 'won'
-  const title = paused ? 'Tạm dừng' : won ? 'Chiến thắng!' : g.overload ? 'Hết áp lực' : 'Hết giờ'
+  const title = paused ? 'Tạm dừng' : g.difficulty==='blitz'?'Hết lượt Blitz':won ? 'Chiến thắng!' : g.overload ? 'Hết áp lực' : 'Hết giờ'
   function save(e) {
     e.preventDefault()
-    const category = g.spec?.category ?? 'overload'
+    const category = g.spec?.category ?? g.difficulty
     const player = name.trim()
     if (!player || player.includes('|')) return setError('Nhập tên hợp lệ, không chứa ký tự |.')
     try {
@@ -87,30 +91,29 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
     } catch { return setError('Trình duyệt chưa cho phép lưu trên máy.') }
     const local = 'Đã cập nhật bảng điểm trên máy.'
     notify(local)
-    if (isOnline()) addOnlineScore(player, g.score, g.time, category).then(saved => {
-      if (!saved) notify('Chưa gửi được điểm trực tuyến. ' + local)
-    })
     onHome()
   }
   return <Panel title={title} styleName="results" close={paused ? play : onHome}>
     {won && <Confetti />}
     <Art id={won ? 3 : g.overload ? 2 : 1}/>
-    <strong>{g.overload ? 'Overload' : 'Cổ điển · ' + g.spec.name}</strong>
+    <strong>{g.overload ? g.difficulty==='evolve'?'Tiến hóa':'Overload' : g.spec.name}</strong>
     <div className="score-total"><Glyph name="star" /><CountingScore value={g.score}/></div>
     <p>{clock(g.time)} · {g.overload ? g.waves + ' đợt mới' : g.remaining/2 + ' cặp còn lại'}</p>
+    {rank&&<p role="status">{rank}</p>}
+    {race&&<p>{race}</p>}
     {badges.map(b => <div className="earned" key={b}><Glyph name="crown"/>
       {ALL_ACHIEVEMENTS.find(a => a.id === b)?.name}</div>)}
     {paused ? <>
       <button className="ui-action" onClick={play}><Glyph name="play"/> Tiếp tục</button>
       <button className="ui-action subtle" onClick={onSettings}><Glyph name="gear"/> Cài đặt</button>
-    </> : (won || g.overload) && <form onSubmit={save}>
+    </> : (won || g.overload || g.difficulty==='blitz') && g.difficulty!=='duel' && g.difficulty!=='daily' && g.difficulty!=='zen' && <form onSubmit={save}>
       <input aria-label="Tên người chơi" value={name} maxLength={15} placeholder="Tên trên bảng xếp hạng"
         onChange={e => { setName(e.target.value); setError('') }} />
       {error && <div className="auth-error" role="alert">{error}</div>}
-      <button className="ui-action">Lưu điểm</button>
+      <button className="ui-action">Lưu điểm trên máy</button>
     </form>}
     <div className="end-buttons">
-      <button className="ui-action subtle" onClick={retry}><Glyph name="replay"/> Chơi lại</button>
+      {g.difficulty!=='duel'&&<button className="ui-action subtle" onClick={retry}><Glyph name="replay"/> Chơi lại</button>}
       <button className="ui-action subtle" onClick={onHome}><Glyph name="home"/> Menu</button>
     </div>
   </Panel>
@@ -143,10 +146,56 @@ function Reactor({ g }) {
 }
 
 export default function MatchGame({ difficulty, ...controls }) {
-  const [g,setGame] = useState(() => newRound(difficulty))
+  const {p,dispatch,info}=usePlayer()
+  const {room,account}=controls
+  const zen=difficulty==='zen', blitz=difficulty==='blitz'
+  const [rank,setRank]=useState('')
+  const [race,setRace]=useState(room)
+  const [reaction,emote]=useState('')
+  const [g,setGame] = useState(() => {
+    if(zen&&p.zen?.game?.difficulty==='zen') {
+      const old=p.zen.game
+      return {...old,spec:newRound('zen').spec,shuffles:Infinity,status:'pause',pausedAt:old.start+old.time*1000}
+    }
+    const start=room?Date.parse(room.starts)-room.offset:Date.now()
+    return newRound(difficulty,room?.seed,start)
+  })
+  const current=useRef(g)
+  const countdown=room?Math.max(0,Math.ceil((g.start-Date.now())/1000)):0
+  const [ready,setReady]=useState(countdown)
+  const log=useRef([])
+  const ticket=useRef(null)
+  const runId=useRef(null)
+  function open(game) {
+    runId.current=makeId()
+    log.current=[]
+    ticket.current=begin(account,{mode:difficulty,seed:game.seed,room:room?.code})
+  }
+  const init=useEffectEvent(()=>open(g))
+  useEffect(()=>{if(!runId.current)init()},[])
+  useEffect(()=>{
+    if(!room||race?.winner)return
+    let active=true
+    const poll=()=>lobby('read',room.code,current.current.matched,reaction).then(r=>{
+      if(active){
+        setRace(r)
+        setRank(v=>v.startsWith('Mất kết nối phòng')?'':v)
+      }
+    }).catch(()=>{if(active)setRank('Mất kết nối phòng · Đang thử lại')})
+    poll()
+    const t=setInterval(poll,2200)
+    return ()=>{active=false;clearInterval(t)}
+  },[room,reaction,race?.winner])
+  const host=race?.host===account?.id
+  const rival=host?race?.b:race?.a
+  const endRace = race?.winner ? race.winner==='draw'?'Hòa':race.winner===account?.id?'Bạn thắng trận đấu!':'Đối thủ thắng trận':room?'Đợi kết quả đối thủ…':''
+  function note(r,c,now=Date.now()) {
+    if (!account || zen || log.current.length>=2501) return
+    const game=current.current
+    log.current.push([Math.max(0,now-game.start),r,c])
+  }
   const [effects,setEffects] = useState([])
   const [badges,setBadges] = useState([])
-  const current = useRef(g)
   const timers = useRef(new Set())
   const serial = useRef(0)
   const attempt = useRef(0)
@@ -163,7 +212,11 @@ export default function MatchGame({ difficulty, ...controls }) {
     if (prev === next) return
     current.current = next
     setGame(next)
+    if (zen&&['play','pause'].includes(next.status)&&(prev.matched!==next.matched||prev.shuffled!==next.shuffled||next.status==='pause'||prev.status!=='play'))
+      dispatch({type:'zen',at:Date.now(),game:next})
     for (const args of matchSounds(prev,next,effect)) pikachuAudio.playSound(...args)
+    if (blitz&&next.fever>prev.fever) pikachuAudio.playSound('energy')
+    if (blitz) pikachuAudio.intensity(next.fever>next.time?3:0)
     if (next.overload) pikachuAudio.intensity(intensityFor(next.pressure), next.freeze > 0)
     if (effect) {
       const id = ++serial.current
@@ -175,31 +228,45 @@ export default function MatchGame({ difficulty, ...controls }) {
       timers.current.add(timer)
       if (!effect.wrong) {
         buzz()
-        if (next.combo === 5) award('combo_5')
+        if (next.overload && next.combo === 5) award('combo_5')
         if (next.overload && !next.remaining) award('cleanse_all')
       }
     }
     if (prev.time < 120 && next.time >= 120 && next.overload) award('survive_120')
     if (prev.score < 500 && next.score >= 500) award('score_500')
     if (next.status !== prev.status && ['won','lost'].includes(next.status)) {
-      if (next.status === 'won') award('first_win')
+      const win=next.status==='won'
+      if (win&&typeof difficulty==='number') award('first_win')
+      const at=Date.now(),id=runId.current
+      dispatch({type:'result',at,run:{id,mode:next.spec?.category??difficulty,label:next.spec?.name??(difficulty==='evolve'?'Tiến hóa':'Overload'),
+        score:next.score,combo:next.peak,pairs:next.matched,time:next.time,day:next.day,win}})
+      if (account&&!zen&&(win||next.overload||blitz)) {
+        setRank('Đang xác thực điểm…')
+        submit(account,ticket.current,log.current,at-next.start).then(data=>{
+          if (id===runId.current) setRank(data?'Đã xác thực điểm trực tuyến':'Chưa xác thực được điểm. Kết quả vẫn lưu trên máy.')
+        })
+      }
       pikachuAudio.result(next.status === 'won')
     }
   }
 
   function pause() {
+    if(room) return
     const now = Date.now()
     const active = advance(current.current, now)
     commit(active.status === 'play' ? { ...active, status:'pause', pausedAt:now } : active)
   }
   const autoPause = useEffectEvent(pause)
-  const tick = useEffectEvent(() => commit(advance(current.current, Date.now())))
+  const tick = useEffectEvent(() => {
+    if(room&&ready) setReady(Math.max(0,Math.ceil((current.current.start-Date.now())/1000)))
+    commit(advance(current.current,Date.now()))
+  })
   useEffect(() => {
     pikachuAudio.setPhase(g.status === 'play' || g.status === 'pause' ? g.status : 'end')
   }, [g.status])
   useEffect(() => {
     const pending = timers.current
-    const interval = setInterval(tick,120)
+    const interval = setInterval(tick,200)
     function key(e) {
       if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) {
         e.preventDefault()
@@ -218,37 +285,50 @@ export default function MatchGame({ difficulty, ...controls }) {
   }, [])
 
   function pick(r,c) {
-    const {game,effect} = selectTile(current.current,r,c,Date.now())
+    const now=Date.now()
+    if(now < current.current.start||current.current.status!=='play')return
+    const {game,effect} = selectTile(current.current,r,c,now)
+    if(game.status!=='power'&&!(game.status==='lost'&&!effect))note(r,c,now)
     commit(game,effect)
   }
   function retry() {
     attempt.current++
     setBadges([])
     setEffects([])
-    commit(newRound(difficulty))
+    const fresh=newRound(difficulty)
+    setRank('')
+    open(fresh)
+    commit(fresh)
   }
   const seconds = g.overload ? g.time : g.spec.seconds - g.time
   const tint = g.pressure > 75 ? '#58eeff' : g.pressure > 50 ? '#c48aff' : g.pressure > 25 ? '#ffac37' : '#ff534c'
-  return <main className={'match ' + (g.overload ? 'reactor' : 'garden') + (g.status === 'pause' ? ' waiting' : '')}
+  return <main className={'match ' + (g.overload ? 'reactor' : 'garden')+(g.fever>g.time?' fever':'') + (g.status === 'pause' ? ' waiting' : '')}
     style={{'--tint':tint}}>
     <Atmosphere kind={g.overload ? 'electric' : 'forest'}/>
     <header className="game-bar">
-      <strong>{g.overload ? 'Overload' : g.spec.name}</strong>
+      <strong>{g.overload ? difficulty==='evolve'?'Tiến hóa':'Overload' : g.spec.name}</strong>
       <span key={g.score}><Glyph name="star"/>{number(g.score)}</span>
       <span className={!g.overload && seconds <= 30 ? 'urgent' : ''}>
-        <Glyph name="time"/>{clock(seconds)}
+        <Glyph name="time"/>{zen?'∞':clock(seconds)}
       </span>
-      <Disc icon="pause" label="Tạm dừng" onClick={pause}/>
-      {!g.overload && <i style={{width:seconds / g.spec.seconds * 100+'%'}}/>}
+      {room?<button className="ui-disc" aria-label="Biểu cảm" onClick={()=>emote(reaction==='👏'?'🔥':'👏')}>{reaction||'👏'}</button>:<Disc icon="pause" label="Tạm dừng" onClick={pause}/>}
+      {!g.overload && !zen && <i style={{width:seconds / g.spec.seconds * 100+'%'}}/>}
     </header>
-    <Board g={g} effects={effects} pick={pick}/>
+    <Board g={g} effects={effects} pick={pick} deck={info.equipped.deck}/>
+    {ready>0&&<div className="countdown">{ready}</div>}
     {g.overload ? <Reactor g={g}/> : <>
-      <aside className="pairs-left hud-box"><Art id={1}/><strong>{g.remaining/2}</strong><span>Cặp còn lại</span></aside>
-      <button className="mix" disabled={!g.shuffles} onClick={() => {
-        commit(shuffleClassic(advance(current.current,Date.now())))
-      }}><Glyph name="shuffle"/>Đảo ô<b>{g.shuffles}</b></button>
+      <aside className="pairs-left hud-box"><Art id={1}/><strong>{blitz?'×'+Math.max(1,Math.min(5,g.combo)):g.remaining/2}</strong><span>{blitz?g.fever>g.time?'Fever '+(g.fever-g.time)+'s':'Combo':'Cặp còn lại'}</span></aside>
+      {room?<aside className="mix">{race.winner?endRace:'Đối thủ '+(rival||0)+'/32'} {host?race.b_emoji:race.a_emoji}</aside>:difficulty==='daily'?<aside className="mix">Hôm nay<br/>{g.matched}/32</aside>:<button className="mix" disabled={!g.shuffles} onClick={() => {
+        const now=Date.now(),active=advance(current.current,now)
+        if(active.status==='play')note(-1,0,now)
+        commit(shuffleClassic(active))
+      }}><Glyph name="shuffle"/>Đảo ô<b>{zen?'∞':g.shuffles}</b></button>}
     </>}
-    {g.status !== 'play' && <EndPanel game={g} {...controls} badges={badges} retry={retry}
+    {g.status==='power'?<Panel title={'Nâng cấp · '+g.time+'s'} close={controls.onHome}>
+      {choices(g).map(id=><button className="arc-card" key={id} onClick={()=>{
+        note(-2,id,g.pausedAt);commit(upgrade(g,id,Date.now()))
+      }}><Art id={id}/><span><strong>{powers[id][0]}</strong>{powers[id][1]}</span></button>)}
+    </Panel>:g.status !== 'play' && <EndPanel rank={rank} race={endRace} game={g} {...controls} badges={badges} retry={retry}
       play={() => commit(resume(current.current, Date.now()))} />}
   </main>
 }
