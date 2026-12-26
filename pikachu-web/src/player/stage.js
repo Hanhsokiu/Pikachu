@@ -1,12 +1,14 @@
 import {
   Scene, WebGLRenderer, OrthographicCamera, HemisphereLight, DirectionalLight,
-  CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry,
+  CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Group,
 } from 'three'
 import { makeBuddy } from './buddy.js'
 
-export function stage(canvas) {
+export function stage(canvas, {layout='closet',onFrame,onError}={}) {
+  const interactive=layout==='closet'
+  const podium=layout==='podium'
   const low=document.documentElement.dataset.quality==='low'
-  const still=document.documentElement.dataset.motion==='off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const still=podium || document.documentElement.dataset.motion==='off' || matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.55:2))
   const scene=new Scene()
@@ -26,11 +28,13 @@ export function stage(canvas) {
     scene.add(item)
     return item
   }
-  stand(new CylinderGeometry(1.26,1.17,.15,60),'#23709e',-.086)
-  stand(new CylinderGeometry(1.245,1.25,.06,60),'#7ce7eb',.006)
-  stand(new TorusGeometry(1.224,.028,8,60),'#ffd164',.03).rotation.x=Math.PI/2
-  stand(new CylinderGeometry(.68,.68,.003,40),'#46b1c0',.039).scale.z=.63
-  let model,animation,visible=false,dirty=true,angle=-.12,zoom=1
+  if(interactive){
+    stand(new CylinderGeometry(1.26,1.17,.15,60),'#23709e',-.086)
+    stand(new CylinderGeometry(1.245,1.25,.06,60),'#7ce7eb',.006)
+    stand(new TorusGeometry(1.224,.028,8,60),'#ffd164',.03).rotation.x=Math.PI/2
+    stand(new CylinderGeometry(.68,.68,.003,40),'#46b1c0',.039).scale.z=.63
+  }
+  let actors=[],animation,visible=false,dirty=true,angle=-.12,zoom=1,started
   let previous=0,acted=-5000,alive=true
   const fingers=new Map()
   let distance,moved
@@ -38,13 +42,20 @@ export function stage(canvas) {
   function resize(){
     const {clientWidth:w,clientHeight:h}=canvas
     if(!w||!h)return
-    const half=Math.max(2.15,1.68*h/w)
+    const half=Math.max(interactive?2.15:2.24,1.68*h/w*Math.max(1,actors.length))
     camera.left=-half*w/h
     camera.right=-camera.left
     camera.top=half
     camera.bottom=-half
     camera.position.set(0,3.36,10)
-    camera.lookAt(0,1.69,0)
+    camera.lookAt(0,interactive?1.69:1.94,0)
+    actors.forEach(({pivot},i)=>{
+      pivot.position.x=camera.right*((2*i+1)/actors.length-1)
+      if(podium && i!==1){
+        pivot.scale.setScalar(.84)
+        pivot.position.y=-.08
+      }
+    })
     camera.zoom=zoom
     camera.updateProjectionMatrix()
     renderer.setSize(w,h,false)
@@ -52,15 +63,28 @@ export function stage(canvas) {
   }
   function draw(now){
     animation=0
-    if(!alive || !visible || document.hidden || !model) return
-    if(dirty || now-previous>=1000/(low?24:30)-1) {
+    if(!alive || !visible || document.hidden || !actors.length) return
+    started??=now
+    const elapsed=still?1.3:Math.min(1.3,(now-started)/1000)
+    const done=!interactive && elapsed>=1.3
+    if(done || dirty || now-previous>=1000/(low?24:30)-1) {
       previous=now
       dirty=false
-      model.pose(still?0:now/1000,still?2:(now-acted)/1000)
-      model.root.rotation.y=angle
-      renderer.render(scene,camera)
+      try {
+        actors.forEach(({model,pivot},i)=>{
+          if(!model)return
+          model.pose(interactive?(still?0:now/1000):elapsed,still?2:(now-acted)/1000)
+          pivot.rotation.y=interactive?angle:actors.length===1?-.1:(actors.length-1-2*i)*.17
+        })
+        renderer.render(scene,camera)
+        onFrame?.()
+      } catch(error){
+        if(!onError)throw error
+        onError()
+        return
+      }
     }
-    if(!still)animation=requestAnimationFrame(draw)
+    if(!still && !done)animation=requestAnimationFrame(draw)
   }
   function redraw(){
     dirty=true
@@ -99,7 +123,14 @@ export function stage(canvas) {
     if(!moved && e.type==='pointerup') {acted=performance.now();redraw()}
   }
   const actions={pointerdown:start,pointermove:move,pointerup:release,pointercancel:release,lostpointercapture:release}
-  for(const [name,fn] of Object.entries(actions)) canvas.addEventListener(name,fn)
+  if(interactive)for(const [name,fn] of Object.entries(actions)) canvas.addEventListener(name,fn)
+  function clear(){
+    for(const {pivot,model} of actors){
+      scene.remove(pivot)
+      model?.dispose()
+    }
+    actors=[]
+  }
   const size=new ResizeObserver(resize)
   size.observe(canvas)
   const observer=new IntersectionObserver(([entry])=>{
@@ -110,11 +141,17 @@ export function stage(canvas) {
   document.addEventListener('visibilitychange',redraw)
   resize()
   return {
-    show(look){
-      if(model){scene.remove(model.root);model.dispose()}
-      model=makeBuddy(look)
-      scene.add(model.root)
-      redraw()
+    show(value){
+      clear()
+      started=undefined
+      for(const {look,pose} of interactive?[{look:value}]:value){
+        const model=look?makeBuddy(look,pose):null
+        const pivot=new Group()
+        if(model)pivot.add(model.root)
+        actors.push({model,pivot})
+        scene.add(pivot)
+      }
+      resize()
     },
     control(key){
       if(key==='zoom')adjust(zoom>1?1:1.35)
@@ -130,7 +167,7 @@ export function stage(canvas) {
       observer.disconnect()
       document.removeEventListener('visibilitychange',redraw)
       for(const [name,fn] of Object.entries(actions))canvas.removeEventListener(name,fn)
-      if(model){scene.remove(model.root);model.dispose()}
+      clear()
       for(const item of scene.children){
         item.geometry?.dispose()
         item.material?.dispose()

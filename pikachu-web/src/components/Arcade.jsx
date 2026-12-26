@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Art, Panel } from './Ui'
 import { usePlayer } from '../player/usePlayer'
+import { FaceOff } from '../player/Showcase.jsx'
+import { playerName } from '../utils/playerName'
 import { lobby } from '../player/online'
 import { clock } from '../utils/format'
 
@@ -146,6 +148,7 @@ export default function Arcade({ type, close, account, start }) {
           {!account ? <p>Đăng nhập để tạo hoặc vào phòng.</p> : room
             ? (
               <article className='voyage'>
+                <FaceOff name={playerName(account)}/>
                 Mã phòng <h2>{room.code}</h2>Chờ người chơi thứ hai…
                 {navigator.share && (
                   <button

@@ -1,6 +1,8 @@
 import { begin,submit } from '../player/online'
 import { playerName } from '../utils/playerName'
 import { usePlayer } from '../player/usePlayer'
+import { FinishBuddy } from '../player/Showcase.jsx'
+import { adventurePose } from '../player/showcase'
 import { useState, useCallback, useEffect, useEffectEvent, useReducer, useRef, useSyncExternalStore } from 'react'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { adventureSounds } from '../utils/gameSounds'
@@ -68,7 +70,7 @@ function Overlay({ game: g, rank, best, send, onMap, enter, onSettings, saved, l
   return <dialog className="adv-dialog" ref={dialog} onCancel={e => { e.preventDefault(); dismiss() }}
     aria-labelledby="adv-heading">
     <button aria-label="Đóng" className="adv-dismiss" onClick={dismiss}><Icon name="close" /></button>
-    {level.boss&&<div className="rival-art"><Face face={level.boss[1]}/></div>}
+    {level.boss&&(ready||paused)&&<div className="rival-art"><Face face={level.boss[1]}/></div>}
     <small>{worlds[level.world].title} · Màn {pad(level.id)}</small>
     <h2 id="adv-heading">{title}</h2>
     {ready || paused ? <>
@@ -78,6 +80,7 @@ function Overlay({ game: g, rank, best, send, onMap, enter, onSettings, saved, l
       {best && <p>Kỷ lục {best.stars} ★ {number(best.score)} điểm</p>}
     </> : <>
       {won && <><Confetti /><Stars count={rate(g)} /></>}
+      <FinishBuddy pose={adventurePose(won,rate(g),level.id,levels.length)}/>
       <div className="adv-result"><CountingScore value={g.score} /> điểm</div>
       <p>{g.matched}/{level.pairs} cặp · Còn {time(g.left)}</p>
       {won&&(g.assist||g.resumed)&&<p>Ván này lưu tiến trình và không tính xếp hạng.</p>}

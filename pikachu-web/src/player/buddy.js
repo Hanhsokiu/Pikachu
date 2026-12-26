@@ -8,7 +8,7 @@ const ivory='#fff5dc', ink='#281b32', gold='#ffb523', pink='#ff8290'
 const sides=[-1,1]
 
 // Local pivots let ears, glasses, headwear and the tail follow the same pose on every body.
-export function makeBuddy(look) {
+export function makeBuddy(look,gesture='idle') {
   const root=new Group(), resources=new Set(), materials=new Map()
   const cat=look.pet==='cat', bunny=look.pet==='bunny', panda=look.pet==='panda', fox=look.pet==='fox'
   const fur=piece(look,'pet').color, shirt=piece(look,'shirt').color
@@ -310,7 +310,47 @@ export function makeBuddy(look) {
     ball(top,'#dc205d',0,.164,.39,.067,.084,.039)
   }
 
+  const prize=gesture==='trophy'||gesture==='finale'
+  const spin=gesture==='spin'||gesture==='finale'
+  const cheer=spin||prize||gesture==='jump'
+  const retry=gesture==='encourage'
+  let cup
+  if(prize){
+    // Keep the cup next to the paw and clear of tall hats.
+    cup=mount(body,new Group(),1.02,1.68,.24)
+    disc(cup,'#62334f',-.17,.17,.21,.095)
+    disc(cup,gold,-.04,.052,.09,.2)
+    disc(cup,gold,.15,.25,.084,.29)
+    ring(cup,'#ffe18a',0,.30,0,.25,.024,true)
+    for(const side of sides)ring(cup,gold,side*.223,.192,0,.085,.022)
+    badge(cup,0,.18,.214,.084,'#fff6bc')
+  }
   function pose(time,action) {
+    if(gesture!=='idle'){
+      const progress=Math.min(1,Math.max(0,time/1.28))
+      const ease=x=>x*x*(3-2*x)
+      const lift=ease(Math.min(1,progress*3.5))
+      const jump=Math.max(0,1-((progress-.44)/.345)**2)
+      const turn=ease(Math.min(1,Math.max(0,(progress-.12)/.62)))
+      const nod=Math.sin(Math.PI*progress)**2
+      const waving=gesture==='wave'
+      root.position.y=cheer ? .31*jump : 0
+      root.rotation.y=spin?Math.PI*2*turn:0
+      head.rotation.x=retry ? .43*nod-.08*lift : -.09*jump
+      head.rotation.z=retry?-.14*lift:.12*lift
+      head.rotation.y=.12*nod
+      for(const eye of eyes)eye.scale.y=retry?1-.94*nod:1-.45*jump
+      arms[0].rotation.z=-.375-(cheer ? 1.85*lift : retry ? .35*lift : 0)
+      arms[1].rotation.z=.375+lift*(prize?1.72:cheer?1.85:waving?1.64+.37*nod*Math.sin(time*18):.68)
+      arms[1].rotation.x=retry?-1.15*lift:-.22
+      if(prize){
+        cup.position.x=.415+.63*Math.sin(arms[1].rotation.z)
+        cup.position.y=1.29-.59*Math.cos(arms[1].rotation.z)+.09
+        cup.scale.setScalar(lift)
+      }
+      tail.rotation.y=.35*Math.sin(time*6)
+      return
+    }
     const t=time, wave=action<1.25?Math.sin(Math.PI*action/1.25):0
     const blink=t%4.1
     const blinkSize=Math.max(.06,Math.min(1,Math.abs(blink-2.2)*12))

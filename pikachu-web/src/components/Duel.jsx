@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Art, Confetti, Glyph, Panel } from './Ui'
+import { Confetti, Glyph, Panel } from './Ui'
+import { FaceOff } from '../player/Showcase.jsx'
 import { duelReward, duelStats } from '../player/duels'
 import { usePlayer } from '../player/usePlayer'
 import { clock } from '../utils/format'
@@ -14,7 +15,7 @@ export function DuelMeter({mine,count,emoji,close}) {
   </aside>
 }
 
-function DuelResult({race,result,problem,connection,host,onHome,findOpponent,offset}) {
+function DuelResult({race,result,problem,connection,host,onHome,findOpponent,offset,opponent}) {
   const {info}=usePlayer()
   const {win,draw,pairs,rival,time,reason}=result
   const reward=duelReward(result)
@@ -40,7 +41,7 @@ function DuelResult({race,result,problem,connection,host,onHome,findOpponent,off
   return <Panel styleName={'duel-result '+(win?'victory':draw?'tie':'defeat')}
     title={win?'Chiến thắng!':draw?'Hòa nhau!':'Thất bại'} close={()=>exit(onHome)}>
     {win && <Confetti/>}
-    <div className="duel-medal">{win?<Glyph name="crown"/>:<Art id={draw?1:2}/>}</div>
+    <FaceOff opponent={opponent} result={result}/>
     <p>{message[reason]}</p>
     <div className="duel-scores">
       <div>Bạn<strong>{pairs}/32</strong></div>

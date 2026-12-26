@@ -1,4 +1,7 @@
 import { usePlayer } from '../player/usePlayer'
+import { FinishBuddy, FaceOff } from '../player/Showcase.jsx'
+import { personalBest, roundPose } from '../player/showcase'
+import { worn } from '../player/wardrobe'
 import { begin, submit } from '../player/online'
 import { useDuel } from '../player/useDuel'
 import { DuelMeter, DuelOverlay } from './Duel'
@@ -119,12 +122,13 @@ function Board({ g, effects, pick, deck, trails, compact }) {
   </div>
 }
 
-function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank }) {
+function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, notify, rank, record }) {
+  const {info}=usePlayer()
   const [name, setName] = useState(() => account ? playerName(account) : '')
   const [error, setError] = useState('')
   const paused = g.status === 'pause'
   const won = g.status === 'won'
-  const title = paused ? 'Tạm dừng' : g.difficulty==='blitz'?'Hết lượt Blitz':won ? 'Chiến thắng!' : g.overload ? 'Hết áp lực' : 'Hết giờ'
+  const title = paused ? 'Tạm dừng' : record?'Kỷ lục mới!':g.difficulty==='blitz'?'Hết lượt Blitz':won ? 'Chiến thắng!' : g.overload ? 'Kết thúc lượt' : 'Hết giờ'
   function save(e) {
     e.preventDefault()
     const category = g.spec?.category ?? g.difficulty
@@ -132,15 +136,15 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
     if (!player || player.includes('|')) return setError('Nhập tên hợp lệ, không chứa ký tự |.')
     try {
       if (leaderboardNameExists(category, player)) return setError('Tên đã có trên bảng này. Hãy chọn tên khác.')
-      addLeaderboardEntry(category, player, g.score, g.time)
+      addLeaderboardEntry(category, player, g.score, g.time, worn(info.equipped))
     } catch { return setError('Trình duyệt chưa cho phép lưu trên máy.') }
     const local = 'Đã cập nhật bảng điểm trên máy.'
     notify(local)
     onHome()
   }
   return <Panel title={title} styleName="results" close={paused ? play : onHome}>
-    {won && <Confetti />}
-    <Art id={won ? 3 : g.overload ? 2 : 1}/>
+    {(won||record) && <Confetti />}
+    {paused?<Art id={g.overload?2:1}/>:<FinishBuddy pose={roundPose(g,record)}/>}
     <strong>{g.overload ? g.difficulty==='evolve'?'Tiến hóa':'Overload' : g.spec.name}</strong>
     <div className="score-total"><Glyph name="star" /><CountingScore value={g.score}/></div>
     <p>{clock(g.time)} · {g.overload ? g.waves + ' đợt mới' : g.remaining/2 + ' cặp còn lại'}</p>
@@ -194,6 +198,7 @@ export default function MatchGame({ difficulty, ...controls }) {
   const {room,account}=controls
   const zen=difficulty==='zen', blitz=difficulty==='blitz'
   const [rank,setRank]=useState('')
+  const [record,setRecord]=useState(false)
   const [quitting,quit]=useState(false)
   const [reaction,emote]=useState('')
   const [g,setGame] = useState(() => {
@@ -281,6 +286,8 @@ export default function MatchGame({ difficulty, ...controls }) {
     }
     if (next.status !== prev.status && ['won','lost'].includes(next.status)) {
       const win=next.status==='won'
+      const best=personalBest(next,info.history)
+      setRecord(best)
       if (win&&typeof difficulty==='number') award('first_win')
       const at=Date.now(),id=runId.current
       dispatch({type:'result',at,run:{id,mode:next.spec?.category??difficulty,label:next.spec?.name??(difficulty==='evolve'?'Tiến hóa':'Overload'),
@@ -291,7 +298,7 @@ export default function MatchGame({ difficulty, ...controls }) {
           if (id===runId.current) setRank(data?'Đã lưu điểm trực tuyến · '+playerName(account):'Chưa xác thực được điểm. Kết quả vẫn lưu trên máy.')
         })
       }
-      pikachuAudio.result(next.status === 'won')
+      pikachuAudio.result(win||best)
     }
   }
 
@@ -337,6 +344,7 @@ export default function MatchGame({ difficulty, ...controls }) {
     commit(game,effect)
   }
   function retry() {
+    setRecord(false)
     attempt.current++
     setBadges([])
     setEffects([])
@@ -364,7 +372,10 @@ export default function MatchGame({ difficulty, ...controls }) {
       {!g.overload && !zen && <i style={{width:seconds / g.spec.seconds * 100+'%'}}/>}
     </header>
     <Board g={g} effects={effects} pick={pick} deck={info.equipped.deck} trails={trails} compact={compact}/>
-    {ready>0&&<div className="countdown">{ready}</div>}
+    {ready>0&&!duel.result&&<div className="countdown duel-intro">
+      <FaceOff opponent={duel.opponent} name={playerName(account)}/>
+      <b>{ready}</b>
+    </div>}
     {room ? <>
       <DuelMeter mine count={g.matched}/>
       <DuelMeter count={rival} emoji={host?race.b_emoji:race.a_emoji} close={rival>4&&Math.abs(g.matched-rival)<=1}/>
@@ -382,7 +393,7 @@ export default function MatchGame({ difficulty, ...controls }) {
       {choices(g).map(id=><button className="arc-card" key={id} onClick={()=>{
         note(-2,id,g.pausedAt);commit(upgrade(g,id,Date.now()))
       }}><Art id={id}/><span><strong>{powers[id][0]}</strong>{powers[id][1]}</span></button>)}
-    </Panel>:g.status !== 'play' && <EndPanel rank={rank} game={g} {...controls} badges={badges} retry={retry}
+    </Panel>:g.status !== 'play' && <EndPanel record={record} rank={rank} game={g} {...controls} badges={badges} retry={retry}
       play={() => commit(resume(current.current, Date.now()))} />}
   </main>
 }

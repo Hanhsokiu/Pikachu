@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { lobby, request, watchDuel } from './online'
+import { lobby, request, watchDuel, playerCards } from './online'
 import { duelRun } from './duels'
 import { pikachuAudio } from '../utils/pikachuAudio'
 import { buzz } from '../utils/format'
@@ -10,6 +10,16 @@ export function useDuel(room, account, current, dispatch, rematch) {
   const [result,setResult]=useState(null)
   const connection=useRef(null)
   const id=account?.id
+  const rivalId=room?.host===id?room?.guest:room?.host
+  const [opponent,setOpponent]=useState(null)
+  useEffect(()=>{
+    if(!rivalId)return
+    const controller=new AbortController()
+    playerCards([rivalId],controller.signal).then(cards=>{
+      if(!controller.signal.aborted)setOpponent(cards.get(rivalId))
+    })
+    return ()=>controller.abort()
+  },[rivalId])
   useEffect(()=>{
     if (!room) return
     let live=true, settled=false, loading=false, moving=false, sent=false
@@ -125,5 +135,5 @@ export function useDuel(room, account, current, dispatch, rematch) {
       pikachuAudio.intensity(0)
     }
   },[room,id,dispatch,current,rematch])
-  return {race,result,problem,connection}
+  return {race,result,problem,connection,opponent}
 }

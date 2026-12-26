@@ -1,4 +1,14 @@
 import { supabase } from '../utils/supabaseClient'
+import { cardsFor } from './showcase'
+
+export async function playerCards(ids, signal) {
+  if(!supabase || !ids.length)return new Map()
+  try {
+    const {data,error}=await supabase.rpc('player_cards',{ids}).abortSignal(signal)
+    if(!error)return cardsFor(data)
+  } catch { /* Offline or older server. Cosmetics must never block a match. */ }
+  return new Map()
+}
 
 export async function request(body) {
   if (!supabase) throw Error('offline')

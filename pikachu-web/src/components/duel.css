@@ -31,13 +31,9 @@ html[data-quality=low] .duel-result .confetti i:nth-child(n+13) {display:none}
 .duel-scores span {font-variant-numeric:tabular-nums;color:#657085}
 .duel-scores strong {display:block;font-size:1.55em;color:#007970}
 .duel-scores div:last-child strong {color:#86409e}
-.duel-medal {width:5em;height:5em;display:grid;place-items:center;justify-self:center;background:radial-gradient(#fff,#ffe89d 55%,#ffa91c);border-radius:50%;box-shadow:0 .2em #d58911,0 0 1.6em #ffb832aa;color:#df8200;animation:duel-pop .48s cubic-bezier(.22,1.7,.52,1)}
-.duel-medal>* {width:77%;height:77%}
-.defeat .duel-medal,.tie .duel-medal {background:#fff9;box-shadow:0 .2em #8788c7}
 .duel-prize {justify-self:center;border-radius:2em;padding:.25em .9em;background:#ffdc72;color:#74400f}
 .duel-result p:empty {display:none}
 .duel-home {background:none;min-height:42px;font-weight:900;color:#385478}
-@keyframes duel-pop {from{opacity:0;transform:scale(.3) rotate(-22deg)}}
 @keyframes duel-rush {to{border-color:#ffe3b2;box-shadow:0 0 1em #ff614c,inset 0 0 1em #ff614c}}
 @media (orientation:portrait) {
   .duel-meter.me {grid-area:3/1}
@@ -56,10 +52,9 @@ html[data-quality=low] .duel-result .confetti i:nth-child(n+13) {display:none}
 }
 @media (max-height:660px) {
   .duel-result .ui-panel-body {gap:.35em;padding:.7em}
-  .duel-medal {width:3em;height:3em}
   .duel-scores {padding:.3em}
 }
 @media (prefers-reduced-motion:reduce) {
   html[data-quality][data-motion] .duel-result .confetti {display:none}
-  .duel-meter.rush,.duel-medal {animation:none}
+  .duel-meter.rush {animation:none}
 }

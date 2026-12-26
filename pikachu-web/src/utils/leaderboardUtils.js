@@ -8,10 +8,10 @@ export function getLeaderboardEntries() {
   } catch { return {} }
 }
 
-export function addLeaderboardEntry(category, name, score, time) {
+export function addLeaderboardEntry(category, name, score, time, look) {
   const all = getLeaderboardEntries();
   if (!all[category]) all[category] = [];
-  all[category].push({ name: name.toUpperCase(), score, time });
+  all[category].push({ name: name.toUpperCase(), score, time, look });
   all[category].sort((a, b) => b.score !== a.score ? b.score - a.score : a.time - b.time);
   all[category] = all[category].slice(0, 10);
   localStorage.setItem('pikachu_leaderboard', JSON.stringify(all));

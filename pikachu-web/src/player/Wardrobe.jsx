@@ -3,20 +3,9 @@ import {outfits,piece,quote,slots,wardrobe,worn} from './wardrobe'
 import {usePlayer} from './usePlayer'
 import {number} from '../utils/format'
 import {pikachuAudio} from '../utils/pikachuAudio'
+import {Portrait} from './Showcase.jsx'
 import './wardrobe.css'
 
-function FlatBuddy({look}) {
-  const color=slot=>piece(look,slot).color
-  return <svg className="flat-buddy" viewBox="0 0 160 190" aria-hidden="true">
-    <ellipse cx="80" cy="176" rx="55" ry="8" fill="#062c5880"/>
-    <path d="M53 133h54v29H53z" fill={color('pants')}/>
-    {[61,99].map(x=><ellipse key={x} cx={x} cy="165" rx="17" ry="10" fill={color('shoes')}/>)}
-    <rect x="43" y="94" width="74" height="45" rx="19" fill={color('shirt')}/>
-    <text x="80" y="108" textAnchor="middle" fontSize="96">{piece(look,'pet').icon}</text>
-    {look.hat!=='bare' && <text x="80" y="44" fontSize="44" textAnchor="middle">{piece(look,'hat').icon}</text>}
-    {look.charm!=='none' && <text x="80" y={look.charm==='glasses'?86:130} textAnchor="middle" fontSize="33">{piece(look,'charm').icon}</text>}
-  </svg>
-}
 
 function ViewButton({view,action,label,children}) {
   const touch=useRef(false)
@@ -33,7 +22,7 @@ function ViewButton({view,action,label,children}) {
   </button>
 }
 
-function Preview({look}) {
+export function Preview({look}) {
   const canvas=useRef(null)
   const view=useRef(null)
   const [state,setState]=useState('loading')
@@ -41,11 +30,17 @@ function Preview({look}) {
   useEffect(()=>{
     let live=true
     const el=canvas.current
-    const failed=()=>{if(live)setState('flat')}
+    const failed=()=>{
+      if(!live)return
+      el.removeEventListener('webglcontextlost',failed)
+      view.current?.destroy()
+      view.current=null
+      setState('flat')
+    }
     el.addEventListener('webglcontextlost',failed)
     import('./stage').then(({stage})=>{
       if(!live)return
-      view.current=stage(el)
+      view.current=stage(el,{onError:failed})
       setState('ready')
     }).catch(failed)
     return ()=>{
@@ -61,7 +56,7 @@ function Preview({look}) {
   return <div className="fitting-stage" data-view={state}>
     <canvas ref={canvas} aria-label={'Nhân vật '+piece(look,'pet').name+' · Kéo để xoay, chạm để vẫy tay'}/>
     {state==='loading' && <span role="status">Đang mở phòng thử đồ…</span>}
-    {state==='flat' && <FlatBuddy look={look}/>}
+    {state==='flat' && <Portrait look={look}/>}
     <b>{piece(look,'pet').name}</b>
     {state==='ready'?<>
       <ViewButton view={view} action="left" label="Xoay trái">‹</ViewButton>
