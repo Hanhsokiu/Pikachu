@@ -6,8 +6,9 @@ import { begin, submit } from '../player/online'
 import { useDuel } from '../player/useDuel'
 import { DuelMeter, DuelOverlay } from './Duel'
 import { choices, powers, upgrade } from '../utils/rounds'
-import { memo, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import MatchFx from './MatchFx'
+import { createTrails } from './matchCanvas'
 import { bindTileTap } from './lens'
 import { compactEffects } from './matchPath'
 import { playerName } from '../utils/playerName'
@@ -17,7 +18,6 @@ import { pikachuAudio } from '../utils/pikachuAudio'
 import { intensityFor, matchSounds } from '../utils/gameSounds'
 import { newRound, advance, selectTile, resume, shuffleClassic } from '../utils/rounds'
 import { clock, number, buzz, runId as makeId } from '../utils/format'
-import { Face } from '../adventure/Parts'
 import { decks } from '../player/themes'
 import TileFace from './TileFace'
 import { names } from '../adventure/levels'
@@ -52,38 +52,22 @@ const Trails=memo(function Trails({ effects, n }) {
   </svg>
 })
 
-const maxTrails = 4
-
-// Keep cleanup of short-lived effects local. Expiring a score must not update the game or HUD.
-const CompactTrails = memo(function CompactTrails({ref,n}) {
-  const [items,setItems] = useState([])
-  const timers = useRef(new Map())
-  useEffect(()=>{
-    const active = timers.current
-    return ()=>active.forEach(clearTimeout)
-  },[])
-  useImperativeHandle(ref,()=>({
-    show(effect) {
-      const active = timers.current
-      if (active.size >= maxTrails) {
-        const oldest = active.keys().next().value
-        clearTimeout(active.get(oldest))
-        active.delete(oldest)
-      }
-      setItems(list=>[...list,effect].slice(-maxTrails))
-      active.set(effect.id,setTimeout(()=>{
-        active.delete(effect.id)
-        setItems(list=>list.filter(item=>item.id!==effect.id))
-      },700))
+const MatchCanvas = memo(function MatchCanvas({ref: trailsRef,n,deck}) {
+  const canvas = useRef(null)
+  useLayoutEffect(()=>{
+    const painter = createTrails(canvas.current,n,deck)
+    trailsRef.current = painter
+    return () => {
+      trailsRef.current = null
+      painter?.destroy()
     }
-  }),[])
-  return items.map(effect=>
-    <MatchFx key={effect.id} path={effect.path} rows={n} cols={n} effect={effect}/>)
+  },[trailsRef,n,deck])
+  return <canvas ref={canvas} className="match-canvas" aria-hidden="true" />
 })
 
 const Tile = memo(function Tile({ r, c, value, type, selected, wrong, deck }) {
   // Keep the grid slot alive across matches and waves, including under a moving finger.
-  if (!value) return <button className="empty-slot" disabled aria-hidden="true"><Face face={0}/></button>
+  if (!value) return <button className="empty-slot" disabled aria-hidden="true"/>
   const pack = decks[deck] || decks[0]
   const label = (pack.labels?.[value-1] ?? names[pack.tiles[value-1]]) + (type ? ' · ' + special[type] : '')
   return <button data-r={r} data-c={c} data-value={value}
@@ -99,10 +83,14 @@ const TileRow = memo(function TileRow({r,values,types,selected,misses,deck}) {
     <Tile deck={deck} key={x} r={r} c={x+1} value={value} type={types[x+1]}
       wrong={!!(misses & (1<<x))} selected={selected===x+1}/>)
 }, (a,b)=>a.r===b.r && a.deck===b.deck && a.selected===b.selected && a.misses===b.misses &&
-  a.values.length===b.values.length && a.values.every((v,i)=>v===b.values[i] && a.types[i]===b.types[i]))
+  ((a.values===b.values && a.types===b.types) ||
+    (a.values.length===b.values.length && a.values.every((v,i)=>v===b.values[i] && a.types[i]===b.types[i]))))
 
 function Board({ g, effects, pick, deck, trails, compact }) {
   const n = g.side - 2
+  const onPick = useRef(pick)
+  useLayoutEffect(()=>{ onPick.current = pick },[pick])
+  const bind = useCallback(board=>bindTileTap(board,tile=>onPick.current(+tile.dataset.r,+tile.dataset.c)),[])
   const wrong=[]
   for(const effect of effects) for(const p of effect.wrong || []) wrong[p.r]=(wrong[p.r]||0)|(1<<(p.c-1))
   function click(event) {
@@ -111,13 +99,15 @@ function Board({ g, effects, pick, deck, trails, compact }) {
   }
   return <div className="playfield" style={{'--count': n}}>
     <div className="pair-frame">
-      <div className="pair-grid" data-size={n} key={g.shuffled} onClick={click}
-        ref={board=>bindTileTap(board,tile=>pick(+tile.dataset.r,+tile.dataset.c))}>
+      <div className="pair-grid" data-size={n} onClick={click} ref={bind}>
         {g.matrix.slice(1,-1).map((row,y) =>
           <TileRow key={y} deck={deck} r={y+1} values={row} types={g.specialType[y+1]}
             misses={wrong[y+1]||0} selected={g.selected?.r===y+1?g.selected.c:0}/>)}
       </div>
-      {compact ? <CompactTrails key={g.start} ref={trails} n={n}/> : <Trails effects={effects} n={n}/>}
+      {compact ? <>
+        <MatchCanvas ref={trails} n={n} deck={deck}/>
+        {effects.map(effect=>effect.path && <MatchFx key={effect.id} path={effect.path} rows={n} cols={n} effect={effect}/>)}
+      </> : <Trails effects={effects} n={n}/>}
     </div>
   </div>
 }
@@ -233,7 +223,7 @@ export default function MatchGame({ difficulty, ...controls }) {
   }
   const [effects,setEffects] = useState([])
   const trails = useRef(null)
-  const [compact] = useState(compactEffects)
+  const [compact] = useState(()=>g.overload || compactEffects())
   const [badges,setBadges] = useState([])
   const timers = useRef(new Set())
   const serial = useRef(0)
@@ -259,12 +249,13 @@ export default function MatchGame({ difficulty, ...controls }) {
     if (blitz&&next.fever>prev.fever) pikachuAudio.playSound('energy')
     if (blitz) pikachuAudio.intensity(next.fever>next.time?3:0)
     if (next.overload) pikachuAudio.intensity(intensityFor(next.pressure), next.freeze > 0)
+    if (prev.status !== next.status && next.status !== 'play') trails.current?.clear()
     if (effect) {
-      const id = ++serial.current
-      if (!effect.wrong && trails.current) {
-        trails.current.show({...effect,id})
-      } else {
-        setEffects(items => [...items, { ...effect, id }])
+      const first = effect.points?.[0]
+      const painted = first && trails.current?.show(effect,prev.matrix[first.r][first.c],info.equipped.beam)
+      if (!painted) {
+        const id = ++serial.current
+        setEffects(items => [...items.slice(-3), { ...effect, id }])
         const timer = setTimeout(() => {
           timers.current.delete(timer)
           setEffects(items => items.filter(item => item.id !== id))
@@ -347,6 +338,10 @@ export default function MatchGame({ difficulty, ...controls }) {
     commit(game,effect)
   }
   function retry() {
+    trails.current?.clear()
+    timers.current.forEach(clearTimeout)
+    timers.current.clear()
+    setEffects([])
     setRecord(false)
     attempt.current++
     setBadges([])

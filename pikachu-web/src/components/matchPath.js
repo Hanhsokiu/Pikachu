@@ -7,11 +7,15 @@ function axis(value, size) {
   return value === 0 ? -.17 : value > size ? size + .17 : value - .5
 }
 
-export function matchPath(path, rows, cols, vertical = false) {
-  const points = path.map(({r,c}) => ({
+export function projectPath(path, rows, cols, vertical = false) {
+  return path.map(({r,c}) => ({
     x:axis(vertical ? r : c, cols),
     y:axis(vertical ? c : r, rows)
   }))
+}
+
+export function matchPath(path, rows, cols, vertical = false) {
+  const points = projectPath(path, rows, cols, vertical)
   const position = ({x,y}) => ({left:x*100/cols+'%', top:y*100/rows+'%'})
   let length = 0
   const segments = points.slice(1).map(({x,y},i) => {
