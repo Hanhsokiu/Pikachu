@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeBuddy } from '../src/player/buddy.js'
+import { makeBuddy, resultSeconds } from '../src/player/buddy.js'
 import { adventurePose,basicLook,cardsFor,duelPoses,personalBest,roundPose,safeLook } from '../src/player/showcase.js'
 import { outfits, wardrobe } from '../src/player/wardrobe.js'
 
@@ -37,10 +37,27 @@ test('Personal record compares previous scores within the same timed mode',()=>{
   assert.equal(roundPose({status:'lost'},false),'encourage')
 })
 
-test('Poses finish on the ground for all pets and sets, including boots and wings',()=>{
+// Compare what is drawn, including paws, eyes, eyebrows, mouth and accessories.
+// Hidden cup meshes should not affect the resting silhouette.
+function snapshot(model,t){
+  model.pose(t)
+  model.root.updateMatrixWorld()
+  const visible=[]
+  model.root.traverseVisible(obj=>{
+    if(obj.isMesh)visible.push([obj.geometry.type,obj.material.color.getHex(),
+      ...obj.matrixWorld.elements.map(x=>Math.round(x*1e6)||0)])
+  })
+  return visible
+}
+
+test('All gestures start and finish in the wardrobe rest pose, even after skipping the return frames',()=>{
   for(const {value:pet} of wardrobe.filter(i=>i.slot==='pet')){
     for(const [i,pose] of ['encourage','trophy','finale','jump','wave','spin'].entries()){
-      const model=makeBuddy({...outfits[i].clothes,pet},pose)
+      const look={...outfits[i].clothes,pet}
+      const model=makeBuddy(look,pose)
+      const neutral=makeBuddy(look)
+      const rest=snapshot(neutral,0)
+      assert.deepEqual(snapshot(model,0),rest)
       for(const t of [0,.3,.6,1,1.3]){
         model.pose(t,2)
         model.root.updateMatrixWorld()
@@ -48,9 +65,40 @@ test('Poses finish on the ground for all pets and sets, including boots and wing
         assert(model.root.position.y>=0)
       }
       assert.equal(model.root.position.y,0)
+      assert.notDeepEqual(snapshot(model,.72),rest)
+      assert.deepEqual(snapshot(model,resultSeconds),rest)
+      assert.notDeepEqual(snapshot(model,resultSeconds+.4),rest)
+      assert.deepEqual(snapshot(model,resultSeconds),rest)
+      neutral.dispose()
       model.dispose()
     }
   }
+})
+
+test('Return is gradual, trophies disappear and no spin rewinds at the end',()=>{
+  for(const gesture of ['trophy','wave','jump','spin','finale','encourage']){
+    const model=makeBuddy(basicLook,gesture)
+    const rest=snapshot(model,0)
+    assert.notDeepEqual(snapshot(model,1.23),rest)
+    const near=snapshot(model,resultSeconds-.01)
+    assert.equal(near.length,rest.length)
+    for(let i=0;i<near.length;i++){
+      for(let j=2;j<near[i].length;j++)assert(Math.abs(near[i][j]-rest[i][j])<1000,gesture)
+    }
+    model.pose(1.32)
+    assert(Math.abs(Math.sin(model.root.rotation.y))<.001)
+    model.dispose()
+  }
+})
+
+test('Tapping a wardrobe character still waves and releases the paw',()=>{
+  const model=makeBuddy(basicLook)
+  const rest=snapshot(model,0)
+  model.pose(0,.55)
+  const raised=model.root.children[0].children.some(part=>part.rotation.z>1.5)
+  assert(raised)
+  assert.deepEqual(snapshot(model,0),rest)
+  model.dispose()
 })
 
 test('Result motion anticipates a jump, lands and rests, while a loss keeps both feet down',()=>{

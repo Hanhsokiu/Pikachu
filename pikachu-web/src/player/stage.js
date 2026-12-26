@@ -2,13 +2,17 @@ import {
   Scene, WebGLRenderer, OrthographicCamera, HemisphereLight, DirectionalLight,
   CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Group,
 } from 'three'
-import { makeBuddy } from './buddy.js'
+import { makeBuddy, resultSeconds } from './buddy.js'
 
 export function stage(canvas, {layout='closet',onFrame,onError}={}) {
   const interactive=layout==='closet'
   const podium=layout==='podium'
   const low=document.documentElement.dataset.quality==='low'
-  const still=podium || document.documentElement.dataset.motion==='off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const mobile=matchMedia('(pointer:coarse)').matches
+  const limited=navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4 || navigator.connection?.saveData
+  const restFPS=limited?0:mobile||low?15:24
+  const actionFPS=interactive?(low?24:30):low||mobile?30:60
   const renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.55:2))
   const scene=new Scene()
@@ -35,7 +39,7 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
     stand(new CylinderGeometry(.68,.68,.003,40),'#46b1c0',.039).scale.z=.63
   }
   let actors=[],animation,visible=false,dirty=true,angle=-.12,zoom=1,started
-  let previous=0,acted=-5000,alive=true
+  let previous=0,acted=-5000,alive=true,restingAt,frames=0
   const fingers=new Map()
   let distance,moved
   const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -66,18 +70,26 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
     if(!alive || !visible || document.hidden || !actors.length) return
     // Begin on the first painted pose. Shader compilation can otherwise
     // consume the entire anticipation on older phones.
-    const elapsed=still?1.3:Math.min(1.3,Math.max(0,now-(started??now))/1000)
-    const done=!interactive && elapsed>=1.3
-    if(done || dirty || now-previous>=1000/(low?24:30)-1) {
+    const still=podium || document.documentElement.dataset.motion==='off' || reduced.matches
+    const elapsed=Math.max(0,now-(started??now))/1000
+    // Always paint the neutral pose, even when a slow frame skips the hand-off.
+    const settle=!interactive && restingAt===undefined && (still||elapsed>=resultSeconds)
+    if(settle)restingAt=now
+    const resting=restingAt!==undefined
+    const stop=still || (resting && (!restFPS || frames<22))
+    const fps=resting?restFPS:actionFPS
+    if(settle || dirty || (fps && now-previous>=1000/fps-1)) {
       previous=now
       dirty=false
       try {
         actors.forEach(({model,pivot},i)=>{
           if(!model)return
-          model.pose(interactive?(still?0:now/1000):elapsed,still?2:(now-acted)/1000)
+          if(interactive)model.pose(still?0:now/1000,still?2:(now-acted)/1000)
+          else model.pose(resting?resultSeconds+(stop?0:(now-restingAt)/1000):elapsed)
           pivot.rotation.y=interactive?angle:actors.length===1?-.1:(actors.length-1-2*i)*.17
         })
         renderer.render(scene,camera)
+        if(!resting)frames++
         started??=performance.now()
         onFrame?.()
       } catch(error){
@@ -86,11 +98,14 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
         return
       }
     }
-    if(!still && !done)animation=requestAnimationFrame(draw)
+    if(!stop)animation=requestAnimationFrame(draw)
   }
   function redraw(){
     dirty=true
-    if(visible && !animation && !document.hidden) animation=requestAnimationFrame(draw)
+    if(!alive || !visible || document.hidden){
+      cancelAnimationFrame(animation)
+      animation=0
+    }else if(!animation)animation=requestAnimationFrame(draw)
   }
   function adjust(value){
     zoom=Math.min(1.55,Math.max(.86,value))
@@ -137,15 +152,18 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
   size.observe(canvas)
   const observer=new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting
-    if(visible)redraw()
+    redraw()
   })
   observer.observe(canvas)
   document.addEventListener('visibilitychange',redraw)
+  reduced.addEventListener('change',redraw)
   resize()
   return {
     show(value){
       clear()
       started=undefined
+      restingAt=undefined
+      frames=0
       for(const {look,pose} of interactive?[{look:value}]:value){
         const model=look?makeBuddy(look,pose):null
         const pivot=new Group()
@@ -168,6 +186,7 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
       size.disconnect()
       observer.disconnect()
       document.removeEventListener('visibilitychange',redraw)
+      reduced.removeEventListener('change',redraw)
       for(const [name,fn] of Object.entries(actions))canvas.removeEventListener(name,fn)
       clear()
       for(const item of scene.children){

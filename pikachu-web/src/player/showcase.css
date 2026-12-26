@@ -46,7 +46,7 @@
 .finish-buddy.pose-encourage {background:radial-gradient(ellipse closest-side,#8ce1ff70,transparent)}
 .pose-encourage::before,.pose-encourage::after {color:#69cbd5;text-shadow:0 2px #3684b1}
 .pose-finale {border-radius:24px;background:radial-gradient(ellipse at 50% 90%,#ffe8a7,#e8bbff 55%,#6355ba)}
-.finish-buddy>span {position:absolute;right:24%;top:12%;font-size:1.65em}
+.finish-buddy>span {position:absolute;right:24%;top:12%;font-size:1.65em;opacity:0}
 .finish-buddy .buddy-cast[data-ready]+span {display:none}
 
 .buddy-versus {
@@ -136,7 +136,15 @@ button.rank-person:hover,button.rank-person:focus-visible {color:#007f8c;text-de
   .duel-result .cast-duel {width:48%}
   .duel-result .buddy-versus>strong {font-size:1em}
 }
+.buddy-print .print-emotion {opacity:0}
+.buddy-print .print-head {transform-origin:70px 100px}
 @media(prefers-reduced-motion:no-preference){
+  html[data-motion=on] .buddy-print[data-gesture=cheer] .print-paw,
+  html[data-motion=on] .buddy-print[data-gesture=wave] .right-paw {animation:print-wave 1.6s ease-in-out}
+  html[data-motion=on] .buddy-print[data-gesture=encourage] .print-head {animation:print-nod 1.6s ease-in-out}
+  html[data-motion=on] .buddy-print:is([data-gesture=cheer],[data-gesture=encourage]) .print-rest {animation:print-blink 1.6s ease}
+  html[data-motion=on] .buddy-print .print-emotion,
+  html[data-motion=on] .finish-buddy>span {animation:print-smile 1.6s ease}
   html[data-motion=on] .buddy-cast[data-ready] canvas {animation:buddy-resolve .16s ease-out}
   html[data-motion=on] .buddy-cast[data-ready] .buddy-print {animation:buddy-retire .16s ease-in}
   html[data-motion=on] .finish-buddy:is(.pose-jump,.pose-spin,.pose-trophy,.pose-finale) .buddy-cast[data-ready] .cast-spot::before {
@@ -151,6 +159,14 @@ button.rank-person:hover,button.rank-person:focus-visible {color:#007f8c;text-de
 @keyframes buddy-resolve {from{opacity:0}to{opacity:1}}
 @keyframes buddy-retire {from{visibility:visible;opacity:1}to{visibility:visible;opacity:0}}
 @keyframes buddy-hello {from{transform:translateY(8%) rotate(-6deg)}}
+@keyframes print-wave {
+  0%,100% {transform:rotate(0)}
+  33%,61% {transform:rotate(-72deg)}
+  47% {transform:rotate(-52deg)}
+}
+@keyframes print-nod {0%,100% {transform:none} 35%,53% {transform:translateY(5px) rotate(9deg)}}
+@keyframes print-blink {0%,100% {opacity:1} 18%,67% {opacity:0}}
+@keyframes print-smile {0%,100% {opacity:0} 18%,67% {opacity:1}}
 @keyframes buddy-contact {
   0%,20%,72%,100% {opacity:1;transform:scale(1)}
   46% {opacity:.4;transform:scale(.7)}

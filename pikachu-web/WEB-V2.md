@@ -41,9 +41,9 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 ### Nhân vật và điều khiển cảm ứng
 
-- Nhân vật dùng vân lông và vải tạo tại chỗ. Màn kết quả tính thời gian từ khung hình 3D đầu tiên để không bỏ qua động tác lấy đà khi tải lần đầu. Nếu chọn giảm chuyển động, game hiển thị tư thế cuối.
-
-- Màn kết quả dùng một cảnh 3D chung cho cả hai người khi đấu đôi. Hoạt ảnh kết thúc sau 1,3 giây. Bục Top 3 dựng một khung hình tĩnh. Chạm vào nhân vật hoặc tên để xem đồ, xoay và phóng to. Bảng điểm cũ thiếu thông tin trang phục hiện dấu hỏi. Khi đang chơi và đếm ngược, game không khởi tạo cảnh 3D. Chế độ đồ họa thấp dùng hình minh họa ở màn kết quả và bảng điểm.
+- Nhân vật dùng vân lông và vải tạo tại chỗ. Màn kết quả tính thời gian từ khung hình 3D đầu tiên để không bỏ qua động tác lấy đà khi tải lần đầu. Sau 1,6 giây, nhân vật hạ tay, mở mắt và trở về dáng đứng trong tủ đồ. Cúp tan thành các đốm sáng khi hạ xuống. Người chơi có thể chơi tiếp ngay.
+- Khi thiết bị đủ nhanh, nhân vật thở, chớp mắt và vẫy đuôi nhẹ sau động tác chính. Máy yếu dừng ở dáng đứng mặc định. Tùy chọn giảm chuyển động hiển thị ngay dáng đứng đó. Chế độ đồ họa thấp dùng hình minh họa ở màn kết quả và bảng điểm.
+- Màn kết quả dùng một cảnh 3D chung cho cả hai người khi đấu đôi. Bục Top 3 dựng một khung hình tĩnh. Chạm vào nhân vật hoặc tên để xem đồ, xoay và phóng to. Bảng điểm cũ thiếu thông tin trang phục hiện dấu hỏi. Khi đang chơi và đếm ngược, game không khởi tạo cảnh 3D.
 - Điểm Overload, Tiến hóa và Blitz được so với lịch sử cá nhân cùng chế độ trước khi lưu. Kỷ lục cần điểm dương và cao hơn mọi lần trước. Hòa, mất kết nối và bỏ cuộc dùng cử chỉ trung tính. Khung Quán quân mùa đang trang bị thêm ánh sáng vàng quanh bục.
 - Trên Supabase hiện tại, [migration ngoại hình](supabase/migrations/202612260001_player_cards.sql) đã được áp dụng riêng ngày 26/12/2026. Tránh chạy lại các migration cũ khi lịch sử CLI trống. Hàm `player_cards` đọc tối đa 101 ID, chỉ cho phép xem chính mình, người đã có điểm xác thực hoặc đối thủ chung phòng. Dữ liệu công khai gồm ID, biệt danh, sáu mã ngoại hình và dấu hiệu đang dùng khung mùa. Khi bổ sung trang phục, cập nhật cả danh sách cho phép trong `card_look` bằng migration mới. Thông tin này chỉ dùng để hiển thị, không làm bằng chứng sở hữu hay căn cứ tính điểm.
 

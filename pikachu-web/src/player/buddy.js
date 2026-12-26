@@ -7,6 +7,11 @@ import { piece } from './wardrobe.js'
 
 const ivory='#fff5dc', ink='#281b32', gold='#ffb523', pink='#ff8290'
 const sides=[-1,1]
+export const resultSeconds=1.6
+function smooth(from,to,t){
+  const x=Math.min(1,Math.max(0,(t-from)/(to-from)))
+  return x*x*(3-2*x)
+}
 
 // Directional fibres for the coat, crosswise stitches for fabric. Bake once
 // on the CPU. Mipmaps keep the texture from shimmering on small silhouettes.
@@ -99,7 +104,8 @@ export function makeBuddy(look,gesture='idle') {
   const body=mount(root,new Group(),0,0,0)
   const head=mount(body,new Group(),0,2.16,0)
   const tail=mount(body,new Group(),0,.76,-.32)
-  const eyes=[],arms=[],ears=[],lids=[]
+  const eyes=[],arms=[],ears=[],lids=[],brows=[]
+  const restMouth=mount(head,new Group(),0,0,0)
   if(fox){
     ball(tail,fur,.69,.22,-.38,.32,.67,.29,-.86)
     ball(tail,ivory,1.08,.57,-.38,.23,.39,.22,-.86)
@@ -272,11 +278,12 @@ export function makeBuddy(look,gesture='idle') {
         const brow=tube(head,'#6a392c',.023,[[0,0,0],[s*.075,-.044,0],[s*.13,-.055,-.01]])
         brow.position.set(s*.25,.205,.735)
         brow.rotation.y=s*.34
+        brows.push(brow)
       }
     }
     ball(head,pink,s*.571,-.209,.586,.121,.058,.034).rotation.y=s*.58
     ball(head,ivory,s*.113,-.235,.739,.185,.149,.078)
-    if(!cheer&&!retry)tube(head,'#4e2430',.014,[[0,-.223,.824],[s*.071,-.282,.825],[s*.135,-.235,.821]])
+    tube(restMouth,'#4e2430',.014,[[0,-.223,.824],[s*.071,-.282,.825],[s*.135,-.235,.821]])
   }
   const smile=mount(head,new Group(),0,-.322,.822)
   if(cheer){
@@ -368,7 +375,7 @@ export function makeBuddy(look,gesture='idle') {
     ball(top,'#dc205d',0,.164,.39,.067,.084,.039)
   }
 
-  let cup
+  let cup,glints
   if(prize){
     // Keep the cup next to the paw and clear of tall hats.
     cup=mount(body,new Group(),1.02,1.68,.24)
@@ -378,61 +385,111 @@ export function makeBuddy(look,gesture='idle') {
     ring(cup,'#ffe18a',0,.30,0,.25,.024,true)
     for(const side of sides)ring(cup,gold,side*.223,.192,0,.085,.022)
     badge(cup,0,.18,.214,.084,'#fff6bc')
+    glints=mount(body,new Group(),0,0,.32)
+    for(let i=0;i<5;i++)badge(glints,0,0,0,.065,i%2?gold:'#fff197')
   }
-  function pose(time,action) {
-    if(gesture!=='idle'){
-      const progress=Math.min(1,Math.max(0,time/1.28))
-      const ease=x=>x*x*(3-2*x)
-      const ramp=(a,b)=>ease(Math.min(1,Math.max(0,(progress-a)/(b-a))))
-      const lift=ramp(cheer ? .13 : .04,.43)
-      const jump=cheer?Math.max(0,1-((progress-.455)/.255)**2):0
-      const turn=ramp(.16,.76)
-      const gather=cheer?ramp(0,.12)-ramp(.12,.22):0
-      const landing=cheer?ramp(.67,.75)-ramp(.75,.91):0
-      const nod=retry?ramp(0,.31)-ramp(.47,.85):0
-      const rebound=retry?ramp(.72,.88)-ramp(.88,1):0
-      const waving=gesture==='wave'
-      const settle=.12*gather+.093*landing+.045*nod
-      const sway=Math.sin(time*8)*Math.sin(progress*Math.PI)
-      root.position.y=.34*jump
-      root.rotation.y=spin?Math.PI*2*turn-.22*gather+.12*landing:.14*sway
-      body.scale.y=1-settle+.024*jump
-      body.scale.x=1+settle*.45
-      head.rotation.x=retry ? .47*nod+.075*lift-.16*rebound : .17*gather-.14*jump+.15*landing
-      head.rotation.z=retry?-.115*lift:.11*lift+.09*sway
-      head.rotation.y=retry?-.16*nod:.07*sway
-      smile.scale.y=cheer ? .55+.45*lift+.16*jump : 1
-      const shut=cheer?(jump>.52||landing>.72||(!prize&&progress>.87)):nod>.88
-      for(let i=0;i<2;i++){
-        const s=sides[i]
-        ears[i].rotation.z=-s*((cat||fox ? .33 : 0)+.43*nod+.19*landing-.12*jump+.05*sway)
-        eyes[i].visible=!shut
-        eyes[i].scale.y=retry?1-.55*nod:1-.31*landing
-        if(lids[i])lids[i].visible=shut
-      }
-      arms[0].rotation.z=-.375-(cheer ? 1.49*lift+.43*jump-.29*landing : retry ? .23*lift : 0)
-      arms[1].rotation.z=.375+lift*(prize?1.72+.12*jump:cheer?1.63+.31*jump:waving?1.64+.4*sway:0)
-      if(retry)arms[1].rotation.z-=.93*ramp(.42,.82)
-      arms[1].rotation.x=retry?-1.48*ramp(.45,.86):-.22
-      if(prize){
-        cup.position.x=.415+.63*Math.sin(arms[1].rotation.z)
-        cup.position.y=1.29-.59*Math.cos(arms[1].rotation.z)+.09
-        cup.scale.setScalar(lift)
-      }
-      tail.rotation.y=.35*sway
-      return
+  const baseEar=cat||fox ? .33 : 0
+  function expression(amount){
+    if(!cheer&&!retry)return
+    restMouth.visible=amount<1
+    restMouth.scale.x=1-amount
+    smile.visible=amount>0
+    smile.scale.set(amount,amount,1)
+    for(const brow of brows){
+      brow.visible=amount>0
+      brow.scale.setScalar(amount)
     }
-    const t=time, wave=action<1.25?Math.sin(Math.PI*action/1.25):0
-    const blink=t%4.1
-    const blinkSize=Math.max(.06,Math.min(1,Math.abs(blink-2.2)*12))
-    for(const eye of eyes)eye.scale.y=blinkSize
-    head.rotation.z=.025*Math.sin(t*1.66)-wave*.15
-    head.rotation.y=.062*Math.sin(t*.95)
-    body.position.y=.014*Math.sin(3*t)+wave*.035
-    arms[0].rotation.z=-.375-.05*Math.sin(t*2)
-    arms[1].rotation.z=.375+.05*Math.sin(t*2)+wave*(1.90+.3*Math.sin(action*17))
+  }
+  // The wardrobe, static podium and completed result all share one rest pose.
+  // Use absolute time so a skipped frame can never strand a hand or eyelid.
+  const blinkPeriod=3.2+Math.random()*1.6
+  function idle(t,action){
+    const wave=action>=0&&action<1.25?Math.sin(Math.PI*action/1.25):0
+    const breath=Math.sin(t*2.35),sway=Math.sin(t*1.66)
+    const blinkSize=.06+.94*smooth(0,.105,Math.abs(t%blinkPeriod-(blinkPeriod-.2)))
+    root.position.y=0
+    root.rotation.y=0
+    body.scale.set(1,1,1)
+    body.position.y=.014*breath+wave*.035
+    head.rotation.set(0,.045*Math.sin(t*.95),.025*sway-wave*.15)
+    for(let i=0;i<2;i++){
+      eyes[i].visible=true
+      eyes[i].scale.y=blinkSize
+      if(lids[i])lids[i].visible=false
+      ears[i].rotation.z=-sides[i]*(baseEar+.025*breath+.04*wave)
+    }
+    arms[0].rotation.z=-.375-.03*breath
+    arms[1].rotation.z=.375+.03*breath+wave*(1.90+.3*Math.sin(action*17))
     arms[1].rotation.x=-.22-wave*.45
-    tail.rotation.y=.25*Math.sin(3*t)
+    tail.rotation.y=.2*Math.sin(2.6*t)
+    expression(0)
+    if(cup)cup.visible=glints.visible=false
+  }
+  function perform(time) {
+    const progress=Math.min(1,Math.max(0,time/1.28))
+    const ramp=(a,b)=>smooth(a,b,progress)
+    const relax=1-smooth(.99,1.52,time)
+    const lift=ramp(cheer ? .13 : .04,.43)*relax
+    const headLift=ramp(.08,.44)*(1-smooth(1.07,resultSeconds,time))
+    const jump=cheer?Math.max(0,1-((progress-.455)/.255)**2):0
+    const turn=ramp(.16,.76)
+    const gather=cheer?ramp(0,.12)-ramp(.12,.22):0
+    const landing=cheer?ramp(.67,.75)-ramp(.75,.91):0
+    const nod=retry?ramp(0,.31)-ramp(.47,.85):0
+    const rebound=retry?ramp(.72,.88)-ramp(.88,1):0
+    const waving=gesture==='wave'
+    const settle=.12*gather+.093*landing+.045*nod
+    const sway=Math.sin(time*8)*Math.sin(progress*Math.PI)
+    root.position.y=.34*jump
+    // Finish the spin forwards. Interpolating 2π back to 0 would unwind it.
+    root.rotation.y=spin?Math.PI*2*(turn===1?0:turn)-.22*gather+.12*landing:.14*sway
+    body.position.y=0
+    body.scale.y=1-settle+.024*jump
+    body.scale.x=1+settle*.45
+    head.rotation.x=retry ? .47*nod+.075*headLift-.16*rebound : .17*gather-.14*jump+.15*landing
+    head.rotation.z=retry?-.115*headLift:.11*headLift+.09*sway
+    head.rotation.y=retry?-.16*nod:.07*sway
+    const face=smooth(.04,.26,time)*(1-smooth(1.04,1.46,time))
+    expression(face)
+    if(cheer)smile.scale.y*=.55+.45*lift+.16*jump
+    const close=cheer?Math.max(smooth(.32,.62,jump),smooth(.52,.8,landing)):smooth(.55,.94,nod)
+    const shut=close>.84
+    for(let i=0;i<2;i++){
+      const s=sides[i]
+      ears[i].rotation.z=-s*(baseEar+.43*nod+.19*landing-.12*jump+.05*sway)
+      eyes[i].visible=!shut
+      eyes[i].scale.y=1-.94*close
+      if(lids[i])lids[i].visible=shut
+    }
+    arms[0].rotation.z=-.375-(cheer ? 1.49*lift+.43*jump-.29*landing : retry ? .23*lift : 0)
+    arms[1].rotation.z=.375+lift*(prize?1.72+.12*jump:cheer?1.63+.31*jump:waving?1.64+.4*sway:0)
+    if(retry)arms[1].rotation.z-=.93*ramp(.42,.82)*relax
+    arms[1].rotation.x=-.22-(retry?1.26*ramp(.45,.86)*relax:0)
+    if(prize){
+      cup.position.x=.415+.63*Math.sin(arms[1].rotation.z)
+      cup.position.y=1.29-.59*Math.cos(arms[1].rotation.z)+.09
+      const dissolve=smooth(1.12,1.36,time)
+      const size=ramp(.13,.43)*(1-dissolve)
+      cup.visible=size>0
+      cup.scale.setScalar(size)
+      const burst=smooth(1.14,1.57,time)
+      glints.visible=burst>0&&burst<1
+      if(glints.visible){
+        glints.position.set(1.02,1.34+.42*burst,.32)
+        glints.children.forEach((star,i)=>{
+          const angle=i*Math.PI*2/5
+          star.position.set(.36*burst*Math.cos(angle),.38*burst*Math.sin(angle),0)
+          star.rotation.z=burst*3+angle
+          star.scale.setScalar(Math.sin(Math.PI*burst))
+        })
+      }
+    }
+    tail.rotation.y=.35*sway
+  }
+  function pose(time,action=2) {
+    if(gesture==='idle')return idle(time,action)
+    if(time>=resultSeconds)return idle(time-resultSeconds,2)
+    perform(time)
   }
   pose(0,2)
   return {root,pose,dispose(){
