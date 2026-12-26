@@ -67,7 +67,7 @@ export default function Arcade({ type, close, account, start }) {
   }
   const daily = type === 'daily', survival = type === 'REACTOR'
   const best =
-    info.history.filter((r) => r.mode === 'daily' && r.day === info.day && r.win).sort((a, b) =>
+    info.history.filter((r) => r.mode === 'daily' && (r.boardDay ?? r.day) === info.day && r.win).sort((a, b) =>
       b.score - a.score || a.time - b.time
     )[0]
   const cards = daily

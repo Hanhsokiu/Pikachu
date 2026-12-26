@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { pikachuAudio, soundscapes } from '../utils/pikachuAudio'
 import { Icon } from '../adventure/Parts'
 
@@ -31,13 +31,13 @@ export function Disc({ icon, label, onClick }) {
 
 export function Panel({ title, close, children, styleName = '' }) {
   const dialog = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = dialog.current
     node.showModal()
     return () => node.close()
   }, [])
   return <dialog className={'ui-panel ' + styleName} aria-label={title} ref={dialog}
-    onCancel={e => { e.preventDefault(); close() }}>
+    onCancel={e => { e.preventDefault(); e.stopPropagation(); close() }}>
     <header><h2>{title}</h2><Disc label="Đóng" icon="close" onClick={close} /></header>
     <div className="ui-panel-body">{children}</div>
   </dialog>
@@ -63,19 +63,24 @@ export function Confetti() {
 
 export function CountingScore({ value }) {
   const ref = useRef(null)
-  useEffect(() => {
-    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let frame
-    const start = performance.now()
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      node.textContent = value.toLocaleString('vi-VN')
+      return
+    }
+    node.textContent = '0'
+    let frame, start
     function tick(now) {
-      const t = Math.min(1, (now - start) / 650)
-      ref.current.textContent = Math.round(value * (1 - (1-t) ** 3)).toLocaleString('vi-VN')
+      start ??= now
+      const t = Math.max(0, Math.min(1, (now - start) / 650))
+      node.textContent = Math.round(value * (1 - (1-t) ** 3)).toLocaleString('vi-VN')
       if (t < 1) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [value])
-  return <span ref={ref}>{value.toLocaleString('vi-VN')}</span>
+  return <span ref={ref}/>
 }
 
 export function Settings({ close, muted, onMute, prefs, update }) {

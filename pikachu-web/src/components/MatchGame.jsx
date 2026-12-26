@@ -136,7 +136,7 @@ function EndPanel({ game: g, onSettings, onHome, account, retry, play, badges, n
     if (!player || player.includes('|')) return setError('Nhập tên hợp lệ, không chứa ký tự |.')
     try {
       if (leaderboardNameExists(category, player)) return setError('Tên đã có trên bảng này. Hãy chọn tên khác.')
-      addLeaderboardEntry(category, player, g.score, g.time, worn(info.equipped))
+      addLeaderboardEntry(category, player, g.score, g.time, worn(info.equipped), g.runId)
     } catch { return setError('Trình duyệt chưa cho phép lưu trên máy.') }
     const local = 'Đã cập nhật bảng điểm trên máy.'
     notify(local)
@@ -249,6 +249,8 @@ export default function MatchGame({ difficulty, ...controls }) {
   function commit(next, effect) {
     const prev = current.current
     if (prev === next) return
+    const finished = next.status !== prev.status && ['won','lost'].includes(next.status)
+    if (finished && !room) next = {...next, runId:runId.current}
     current.current = next
     setGame(next)
     if (zen&&['play','pause'].includes(next.status)&&(prev.matched!==next.matched||prev.shuffled!==next.shuffled||next.status==='pause'||prev.status!=='play'))
@@ -284,14 +286,15 @@ export default function MatchGame({ difficulty, ...controls }) {
       } else if (prev.matched!==next.matched) connection.current.progress()
       return
     }
-    if (next.status !== prev.status && ['won','lost'].includes(next.status)) {
+    if (finished) {
       const win=next.status==='won'
       const best=personalBest(next,info.history)
       setRecord(best)
       if (win&&typeof difficulty==='number') award('first_win')
       const at=Date.now(),id=runId.current
       dispatch({type:'result',at,run:{id,mode:next.spec?.category??difficulty,label:next.spec?.name??(difficulty==='evolve'?'Tiến hóa':'Overload'),
-        score:next.score,combo:next.peak,pairs:next.matched,time:next.time,day:next.day,win}})
+        score:next.score,combo:next.peak,pairs:next.matched,time:next.time,win,
+        ...(difficulty==='daily'?{boardDay:next.day}:{})}})
       if (account&&!zen&&(win||next.overload||blitz)) {
         setRank('Đang xác thực điểm…')
         submit(account,ticket.current,log.current,at-next.start).then(data=>{

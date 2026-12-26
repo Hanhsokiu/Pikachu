@@ -69,7 +69,7 @@ export function distinctProgress() {
         activeSurvival=Math.max(activeSurvival,r.time)
       }
       if(!r.win)return
-      if(r.mode==='daily')dailyDays.add(r.day)
+      if(r.mode==='daily')dailyDays.add(r.boardDay ?? r.day)
       if(r.mode==='adventure' && r.stars===3)perfect.add(r.level)
       if(r.mode==='duel' && r.pairs>0 && ['finish','timeout'].includes(r.reason))fairWins++
     },

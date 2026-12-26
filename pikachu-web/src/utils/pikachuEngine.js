@@ -184,9 +184,14 @@ export function shuffleMatrix(matrix, row, col, random = Math.random) {
     }
   }
 
-  if (values.length <= 2) return;
-
-  let success = false;
+  const seen = new Set()
+  const pair = values.find(value => {
+    if (seen.has(value)) return true
+    seen.add(value)
+    return false
+  })
+  if (pair === undefined) return false
+  if (values.length === 2) return true
   for (let attempt = 0; attempt < 100; attempt++) {
     for (let i = values.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
@@ -200,24 +205,18 @@ export function shuffleMatrix(matrix, row, col, random = Math.random) {
       matrix[p.r][p.c] = values[i];
     }
 
-    if (hasAvailableMoves(matrix, row, col)) {
-      success = true;
-      break;
-    }
+    if (hasAvailableMoves(matrix, row, col)) return true
   }
 
-  if (!success) {
-    for (let i = values.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      const temp = values[i];
-      values[i] = values[j];
-      values[j] = temp;
-    }
-    for (let i = 0; i < positions.length; i++) {
-      const p = positions[i];
-      matrix[p.r][p.c] = values[i];
-    }
+  // The first two occupied positions share an open row or the left rim.
+  // Keep the exact multiset even when the random attempts never succeed.
+  for (let i = 0; i < 2; i++) {
+    const j = values.indexOf(pair, i)
+    const a = positions[i], b = positions[j]
+    matrix[b.r][b.c] = values[j] = values[i]
+    matrix[a.r][a.c] = values[i] = pair
   }
+  return true
 }
 
 export function dfsMark(matrix, specialType, r, c, visited, row, col) {
@@ -447,6 +446,10 @@ export function spawnOverloadWave(matrix, specialType, spawnTime, pairCount, row
       validSpawnFound = true;
       break;
     } else {
+      for (const {r,c} of spawnPoints) {
+        specialType[r][c] = 0
+        spawnTime[r][c] = 0
+      }
       for (let r = 0; r < row; r++) {
         matrix[r] = [...backupMatrix[r]];
       }

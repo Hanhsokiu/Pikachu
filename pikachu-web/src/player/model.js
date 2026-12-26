@@ -59,6 +59,16 @@ export const empty = () => ({
   save: null,
 })
 const later = (a, b) => (a?.at ?? 0) > (b?.at ?? 0) ? a : b
+// JSONB can reorder object keys. Keep array order and JSON's treatment of
+// absent fields and non-finite timers (Zen) when comparing persisted saves.
+function saveJSON(value) {
+  return JSON.stringify(value, (_, v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+    return Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]]))
+  })
+}
+export const sameSave = (a, b) => a === b || saveJSON(a) === saveJSON(b)
+
 export function merge(a, b) {
   const out = empty()
   out.runs = { ...a.runs, ...b.runs }
@@ -108,7 +118,7 @@ function counters() {
     clean: 0,
   }
 }
-function count(s, r) {
+function count(s, r, day) {
   s.pairs += r.pairs
   s.seconds += r.time
   s.combo = Math.max(s.combo, r.combo)
@@ -118,7 +128,8 @@ function count(s, r) {
   if (!r.win) return
   s.won++
   const key = r.mode.startsWith('classic_') ? 'classic' : r.mode
-  if (key in s && key !== 'blitz') s[key]++
+  if (key in s && key !== 'blitz' &&
+      (key !== 'daily' || day === undefined || (r.boardDay ?? r.day) === day)) s[key]++
   if (r.clean) s.clean++
 }
 export function summary(p, day = dayNumber()) {
@@ -135,7 +146,7 @@ export function summary(p, day = dayNumber()) {
       thisWeek.count(r)
     }
     if (r.day === day) {
-      count(today, r)
+      count(today, r, day)
       thisDay.count(r)
     }
     if (r.mode==='duel' && r.opponent) {
@@ -202,7 +213,7 @@ export function change(p, action, at = Date.now()) {
   if (action.type === 'result') {
     const { run: r } = action
     if (p.runs[r.id]) return p
-    const next = { ...p, runs: { ...p.runs, [r.id]: { ...r, at, day: r.day ?? day } } }
+    const next = { ...p, runs: { ...p.runs, [r.id]: { ...r, at, day } } }
     if (r.mode === 'adventure') {
       if (r.win) next.progress = record(p.progress, r.level, r.stars, r.score)
       next.save = { at, game: null }

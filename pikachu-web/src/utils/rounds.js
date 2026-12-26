@@ -82,7 +82,7 @@ function tickReactor(g) {
   const [interval, count, age, idle, penalty, drain, spread, clusters] = waveRules(time)
   const now = g.start + time * 1000
   if (g.freeze) g.freeze--
-  else {
+  else if (g.remaining) {
     let loss = Math.floor(time - g.lastMatch / 1000) > idle ? penalty : drain
     for (let r = 1; r < side - 1; r++) {
       for (let c = 1; c < side - 1; c++) {
@@ -111,7 +111,7 @@ export function advance(g, now) {
   if (elapsed <= g.time) return expired ? { ...g, combo: 0 } : g
   if (!g.overload) {
     const limit = g.spec.seconds
-    return { ...g, time: Math.min(limit, elapsed), status: elapsed >= limit ? 'lost' : 'play' }
+    return { ...g, combo: expired ? 0 : g.combo, time: Math.min(limit, elapsed), status: elapsed >= limit ? 'lost' : 'play' }
   }
   const next = copyBoard(g)
   if (expired) next.combo = 0
@@ -135,6 +135,29 @@ function detonate(g, point) {
   for (let r = point.r - 1; r <= point.r + 1; r++) {
     for (let c = point.c - 1; c <= point.c + 1; c++) {
       if (g.matrix[r][c]) { clear(g, {r,c}); g.score += 5*(1+stack(g,3)) }
+    }
+  }
+}
+
+// A blast can leave only singletons. Give one exposed tile a plain neighbour
+// without changing the wave clock, scoring a match or rerolling special tiles.
+function restoreMove(g, now) {
+  const { matrix, side } = g
+  if (hasAvailableMoves(matrix, side, side)) return
+  if (shuffleMatrix(matrix, side, side, randomSource(g.seed + g.shuffled + 1))) {
+    g.shuffled++
+    return
+  }
+  if (!g.overload) return
+  for (let r = 1; r < side - 1; r++) for (let c = 1; c < side - 1; c++) {
+    if (!matrix[r][c]) continue
+    for (const [y,x] of [[r,c+1],[r,c-1],[r+1,c],[r-1,c]]) {
+      if (x < 1 || y < 1 || x >= side-1 || y >= side-1 || matrix[y][x]) continue
+      matrix[y][x] = matrix[r][c]
+      g.specialType[y][x] = 0
+      g.spawnTime[y][x] = now
+      g.remaining++
+      return
     }
   }
 }
@@ -200,9 +223,6 @@ export function selectTile(game, r, c, now) {
     Object.assign(next, createMatrix(g.side,g.side,1,randomSource(g.seed+next.matched),now,g.spec.types),
       {status:'play',remaining:g.spec.size**2,shuffled:next.shuffled+1})
   }
-  if (next.remaining && !hasAvailableMoves(next.matrix, g.side, g.side)) {
-    shuffleMatrix(next.matrix, g.side, g.side, randomSource(g.seed+g.shuffled+1))
-    next.shuffled++
-  }
+  if (next.status === 'play' && next.remaining) restoreMove(next, now)
   return { game: next, effect: { path, bombs, types, points, score: next.score - g.score } }
 }

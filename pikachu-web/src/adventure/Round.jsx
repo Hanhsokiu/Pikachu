@@ -125,7 +125,7 @@ export default function Round({ assist, level, variant, finish, checkpoint, resu
           .then(result=>setRank(result?'Đã lưu điểm trực tuyến · '+playerName(account):'Chưa xác thực được điểm trực tuyến.'))
       }
       finish({id:g.runId,label:'Màn '+level.id,level:level.id,stars:rate(g),mode:'adventure',time:Math.floor(g.elapsed/1000),
-        score:g.assist?0:g.score,assist:g.assist,combo:g.peak,pairs:g.matched,win:g.phase==='won',clean:g.hints===level.hints})
+        score:g.assist?0:g.score,assist:g.assist,resumed:!!g.resumed,combo:g.peak,pairs:g.matched,win:g.phase==='won',clean:g.hints===level.hints})
     }
   },[g,level,finish,account,resume])
   const snapshot=useEffectEvent((includePaused=false)=>{

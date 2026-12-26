@@ -1,14 +1,14 @@
 import { usePlayer } from '../player/usePlayer'
 import { useEffect, useState } from 'react'
 import { isOnline, fetchOnlineLeaderboard, fetchLegacyLeaderboard } from '../utils/supabaseClient'
-import { getLeaderboardEntries } from '../utils/leaderboardUtils'
+import { getLeaderboardEntries, localRanking } from '../utils/leaderboardUtils'
 import { clock, number } from '../utils/format'
 import { difficulties } from '../utils/rounds'
 import { Panel, Art } from './Ui'
 import { Cast, Portrait } from '../player/Showcase.jsx'
 import { Preview } from '../player/Wardrobe.jsx'
 import { piece,slots } from '../player/wardrobe'
-import { ownCard,safeLook } from '../player/showcase'
+import { ownCard } from '../player/showcase'
 import { playerCards } from '../player/online'
 import { playerName } from '../utils/playerName'
 
@@ -61,11 +61,8 @@ export default function Leaderboard({ onBack, account }) {
     }).finally(() => clearTimeout(timer))
     return () => { active = false; clearTimeout(timer); controller.abort() }
   }, [online, legacy, tab, account,period,friends,p.peers])
-  const past=info.history.filter(r=>!r.assist&&r.mode===tab&&(r.win||['overload','evolve','blitz'].includes(tab))&&(tab!=='daily'||r.day===info.day))
-    .map(r=>({...ownCard(info),name:r.mode==='adventure'?r.label:'Bạn',score:r.score,time:r.time}))
   const list = online ? remote && remote.map(row=>row.mine&&!legacy?{...row,...ownCard(info,row.name)}:row) :
-    [...(local[tab]||[]).map(row=>({...row,look:row.look?safeLook(row.look):null})),...past]
-      .sort((a,b)=>b.score-a.score||a.time-b.time).slice(0,50)
+    localRanking(local,tab,info)
   const place = list ? list.findIndex(entry => entry.mine) : -1
   const podium=[1,0,2]
   function identity(entry,i,mini=false){

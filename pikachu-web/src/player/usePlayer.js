@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useState } f
 import { supabase } from '../utils/supabaseClient'
 import { loadProgress } from '../adventure/progress'
 import { dayNumber } from '../utils/rounds'
-import { change, empty, merge, summary } from './model'
+import { change, empty, merge, sameSave, summary } from './model'
 
 export const Player = createContext(null)
 export const usePlayer = () => useContext(Player)
@@ -17,7 +17,7 @@ function read(key, uid) {
 function update(p, action) {
   if (action.type !== 'merge') return change(p, action, action.at)
   const merged = merge(p, action.value)
-  return serialize(p) === serialize(merged) ? p : merged
+  return sameSave(p, merged) ? p : merged
 }
 export function useProfile(uid) {
   const key = 'noicap_v2:' + (uid || 'guest')
@@ -37,7 +37,15 @@ export function useProfile(uid) {
     }
   }, [uid, day, p.owned])
   useEffect(() => {
-    const timer = setInterval(() => setDay(dayNumber()), 30000)
+    let timer
+    const refreshDay = () => {
+      clearTimeout(timer)
+      const now = Date.now()
+      const today = dayNumber(now)
+      setDay(today)
+      timer = setTimeout(refreshDay, (today + 1) * 86400000 - 7 * 3600000 - now)
+    }
+    refreshDay()
     const onStorage = (e) => {
       if (e.key === key && e.newValue) dispatch({ type: 'merge', value: read(key, uid) })
     }
@@ -45,14 +53,14 @@ export function useProfile(uid) {
     addEventListener('storage', onStorage)
     const refresh = () => {
       if (!document.hidden) {
-        setDay(dayNumber())
+        refreshDay()
         online()
       }
     }
     document.addEventListener('visibilitychange', refresh)
     addEventListener('online', online)
     return () => {
-      clearInterval(timer)
+      clearTimeout(timer)
       document.removeEventListener('visibilitychange', refresh)
       removeEventListener('storage', onStorage)
       removeEventListener('online', online)
@@ -75,7 +83,7 @@ export function useProfile(uid) {
         if (error) throw error
         if (!active) return
         const merged = merge(p, data?.payload || empty())
-        if (serialize(merged) !== serialize(data?.payload)) {
+        if (!sameSave(merged, data?.payload)) {
           const result = await (data
             ? db.update({ payload: merged, revision: data.revision + 1 })
               .eq('user_id', uid).eq('revision', data.revision)
