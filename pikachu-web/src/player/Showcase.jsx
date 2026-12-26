@@ -34,12 +34,17 @@ export function Portrait({look,small=false,pose}) {
         <ellipse cx="70" cy="94" rx="26" ry="17" fill="#fff3d9" stroke="none"/>
         {[-1,1].map(s=><g key={s} transform={`translate(${70+s*22} 76)`}>
           {panda&&<ellipse rx="15" ry="18" fill="#47334b"/>}
-          <ellipse rx="8" ry={retry?3:11} fill="#301c34" stroke="none"/>
-          {!retry&&<circle cx="-2" cy="-4" r="3" fill="white" stroke="none"/>}
+          {happy?<path d="M-9 2Q0 -12 9 2" strokeWidth="5" strokeLinecap="round" fill="none"/>:<>
+            <ellipse rx="8" ry={retry?8:11} fill="#301c34" stroke="none"/>
+            <circle cx="-2" cy="-4" r="3" fill="white" stroke="none"/>
+            {retry&&<path d={`M0 -15l${-8*s} -4`} strokeLinecap="round"/>}
+          </>}
           <ellipse cx={s*11} cy="13" rx="7" ry="4" fill="#ff8896" stroke="none"/>
           {(charm==='glasses'||(s===1&&charm==='monocle'))&&<circle r="17" fill="none"/>}
         </g>)}
-        <path d="M66 88h8l-4 4zM60 95q5 5 10 0q5 5 10 0" fill="#59303f" strokeLinecap="round"/>
+        <path d="M66 88h8l-4 4z" fill="#59303f"/>
+        <path d={retry?'M62 102q8 -7 16 0':happy?'M60 95h20q-10 21 -20 0Z':'M60 95q5 5 10 0q5 5 10 0'}
+          fill={happy?'#ed7180':'none'} strokeLinecap="round"/>
         {hat!=='bare'&&<text x="70" y="48" textAnchor="middle" fontSize="48" stroke="none">{piece(look,'hat').icon}</text>}
       </g>
     </g>

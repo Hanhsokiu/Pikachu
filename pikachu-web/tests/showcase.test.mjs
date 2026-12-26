@@ -52,3 +52,31 @@ test('Poses finish on the ground for all pets and sets, including boots and wing
     }
   }
 })
+
+test('Result motion anticipates a jump, lands and rests, while a loss keeps both feet down',()=>{
+  const victory=makeBuddy(basicLook,'jump')
+  const loss=makeBuddy(basicLook,'encourage')
+  const fabric=new Set()
+  victory.root.traverse(node=>{
+    if(node.material?.map)fabric.add(node.material.map)
+  })
+  assert.equal(fabric.size,2)
+  let disposed=0
+  for(const texture of fabric)texture.addEventListener('dispose',()=>disposed++)
+  const body=victory.root.children[0]
+  victory.pose(.15,2)
+  assert(body.scale.y<1)
+  victory.pose(.58,2)
+  assert(victory.root.position.y>.3)
+  victory.pose(.96,2)
+  assert(body.scale.y<1)
+  victory.pose(1.3,2)
+  assert.equal(body.scale.y,1)
+  for(const t of [.15,.58,.96,1.3]){
+    loss.pose(t,2)
+    assert.equal(loss.root.position.y,0)
+  }
+  victory.dispose()
+  loss.dispose()
+  assert.equal(disposed,2)
+})

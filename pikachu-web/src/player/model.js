@@ -3,6 +3,8 @@ import { record } from '../adventure/progress.js'
 
 import { duelReward, duelStats } from './duels.js'
 import { wardrobe, quote, worn } from './wardrobe.js'
+import { collect, distinctProgress, missionBook, weekStart } from './missions.js'
+export { quests,gifts } from './missions.js'
 
 export const shop = [
   ['hero', 'Dê phi công', 0, 4],
@@ -46,14 +48,6 @@ export const shop = [
   ['music', 'Rạn Ngọc', 350, 'reef'],
   ['music', 'Cung Trăng', 500, 'moon'],
 ].map(([slot, name, cost, value]) => ({ slot, name, cost, value, id: slot + '-' + value })).concat(wardrobe)
-export const quests = [
-  ['Vượt 3 màn', 'adventure', 3, 150],
-  ['Nối 100 cặp', 'pairs', 100, 100],
-  ['Đạt chuỗi 10', 'combo', 10, 200],
-  ['Sinh tồn 90 giây', 'survival', 90, 150],
-  ['Thắng thử thách ngày', 'daily', 1, 500],
-]
-export const gifts = [100, 200, 250, 300, 350, 500, 750]
 export const empty = () => ({
   peers: {},
   runs: {},
@@ -128,12 +122,22 @@ function count(s, r) {
   if (r.clean) s.clean++
 }
 export function summary(p, day = dayNumber()) {
-  const stats = counters(), today = counters()
+  const stats = counters(), today = counters(), week=counters()
+  const lifetime=distinctProgress(), thisWeek=distinctProgress(), thisDay=distinctProgress()
+  const start=weekStart(day)
   const history = Object.values(p.runs).sort((a, b) => b.at - a.at)
   let xp = 0, duelGold = 0
   for (const r of history) {
     count(stats, r)
-    if (r.day === day) count(today, r)
+    lifetime.count(r)
+    if(r.day>=start && r.day<=day){
+      count(week,r)
+      thisWeek.count(r)
+    }
+    if (r.day === day) {
+      count(today, r)
+      thisDay.count(r)
+    }
     if (r.mode==='duel' && r.opponent) {
       const bonus=duelReward(r)
       xp+=bonus.xp
@@ -170,20 +174,23 @@ export function summary(p, day = dayNumber()) {
     'Nhà vô địch',
   ][[10, 20, 30, 40, 50, 75, 100].findIndex((n) => n >= level)]
   const chain = streak(p.claims, p.claims[day + '-visit'] ? day : day - 1)
-  return {
-    stats: { ...stats, stars, levels: levels.length, level, games: history.length },
+  const info = {
+    stats: { ...stats, ...lifetime.values(), stars, levels: levels.length, level, games: history.length },
     xp,
     wallet,
     pvp,
     level,
     title,
     history,
-    today,
+    today:{...today,...thisDay.values()},
+    week:{...week,...thisWeek.values()},
     chain,
     equipped,
     owned,
     day,
   }
+  info.missions=missionBook(info,p.claims)
+  return info
 }
 export function change(p, action, at = Date.now()) {
   const day = dayNumber(at)
@@ -230,24 +237,7 @@ export function change(p, action, at = Date.now()) {
       gear: { ...p.gear, [item.slot]: item.id, at },
     }
   }
-  if (action.type !== 'claim') return p
-  const id = action.id, key = day + '-' + id
-  if (p.claims[key]) return p
-  const q = quests[id]
-  const reward = id === 'visit'
-    ? gifts[s.chain % 7]
-    : id === 'chest' && quests.every((_, i) => p.claims[day + '-' + i])
-    ? 400
-    : q && s.today[q[1]] >= q[2]
-    ? q[3]
-    : 0
-  if (!reward) return p
-  const next = { ...p, claims: { ...p.claims, [key]: reward } }
-  if (id === 'visit') {
-    const gift = { 2: 'beam-cyan', 4: 'hero-12', 6: 'frame-ruby' }[s.chain % 7]
-    if (gift && !p.owned[gift]) next.owned = { ...p.owned, [gift]: -1 }
-  }
-  return next
+  return action.type==='claim'||action.type==='claimGroup'?collect(p,s,action):p
 }
 
 export const milestones = [

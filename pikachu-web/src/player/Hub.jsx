@@ -2,63 +2,15 @@ import { useState } from 'react'
 import { loadProgress } from '../adventure/progress'
 import Avatar from '../components/Avatar'
 import Boutique from './Boutique'
-import { Art, Panel } from '../components/Ui'
+import { Panel } from '../components/Ui'
 import { Collection } from '../components/Collection'
 import { clock, number } from '../utils/format'
 import { accountName } from '../utils/authFlow'
 import { playerName } from '../utils/playerName'
-import { pikachuAudio } from '../utils/pikachuAudio'
-import { gifts, quests } from './model'
+import Missions from './Missions.jsx'
 import { usePlayer } from './usePlayer'
 import {ProfileBuddy,Wardrobe} from './Wardrobe.jsx'
 
-function Missions({open}) {
-  const { p, info, dispatch } = usePlayer()
-  const done = (id) => !!p.claims[info.day + '-' + id]
-  const claim = (id) => {
-    dispatch({ type: 'claim', id, at: Date.now() })
-    pikachuAudio.playSound('energy')
-  }
-  const n = (info.chain - (done('visit') ? 1 : 0)) % 7
-  return (
-    <>
-      <article className='voyage'>
-        <h3>Điểm danh · {info.chain} ngày liên tiếp</h3>
-        <div className='week'>
-          {gifts.map((amount, i) => (
-            <span key={i} className={i === n ? 'today' : ''}>
-              N{i + 1}
-              <b>{i < n || i === n && done('visit') ? '✓' : amount}</b>
-            </span>
-          ))}
-        </div>
-        <small>Ngày 3 mở Sấm xanh · Ngày 5 mở Cáo · Ngày 7 mở khung Hồng ngọc</small>
-        <button className='ui-action' disabled={done('visit')} onClick={() => claim('visit')}>
-          {done('visit') ? 'Đã nhận quà hôm nay' : 'Nhận ' + gifts[n] + ' vàng'}
-        </button>
-      </article>
-      <p>Đổi nhiệm vụ lúc 0 giờ Việt Nam. Kết quả tính khi hết ván.</p>
-      <button className="ui-action subtle" onClick={open}>Dùng vàng thử trang phục</button>
-      {[...quests, ['Rương ngày', 'chest', quests.length, 400]].map(([label, key, goal, gold], i) => {
-        const chest = key === 'chest', id = chest ? 'chest' : i
-        const count = chest ? quests.filter((_, j) => done(j)).length : info.today[key]
-        return (
-          <div className='loot' key={key}>
-            <Art id={chest ? 4 : i % 3} />
-            <div>
-              <strong>{label}</strong>
-              <progress max={goal} value={count} aria-label={label} />
-              <small>{Math.min(goal, count)} / {goal}</small>
-            </div>
-            <button disabled={done(id) || count < goal} onClick={() => claim(id)}>
-              {done(id) ? '✓ Đã nhận' : '+' + gold + ' 🪙'}
-            </button>
-          </div>
-        )
-      })}
-    </>
-  )
-}
 function Profile({ account, signIn, open }) {
   const { p, uid, info, cloud, stored, dispatch, bump } = usePlayer()
   const { stats: s, level, xp, title, history, equipped } = info

@@ -14,7 +14,8 @@ const modes = [
 const tools = [['RANK', 'Xếp hạng'], ['quests', 'Nhiệm vụ'], ['HELP', 'Hướng dẫn']]
 
 export default function HomeScreen({ go, onAccount, onSettings, account, open, onMute, muted }) {
-  const {p:{progress,claims,save},info}=usePlayer()
+  const {p:{progress,save},info}=usePlayer()
+  const hasRewards=Object.values(info.missions).some(rows=>rows.some(q=>q.ready))
   const [cheer, setCheer] = useState(0)
   const count = Object.keys(progress).length
   const stars = Object.values(progress).reduce((sum, p) => sum + p.stars, 0)
@@ -69,7 +70,7 @@ export default function HomeScreen({ go, onAccount, onSettings, account, open, o
         {tools.map(([key, label], i) => <button key={key} onClick={() => {
           pikachuAudio.playSound('click')
           open(key)
-        }}><Art id={i+3} /><span>{label}{key==='quests'&&!claims[info.day+'-visit']&&' •'}</span></button>)}
+        }}><Art id={i+3} /><span>{label}{key==='quests'&&hasRewards&&' •'}</span></button>)}
       </nav>
     </div>
   </main>

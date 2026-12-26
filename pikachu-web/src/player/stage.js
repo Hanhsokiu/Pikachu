@@ -13,15 +13,15 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1.55:2))
   const scene=new Scene()
   const camera=new OrthographicCamera(-2,2,2,-2,.1,30)
-  scene.add(new HemisphereLight(0xfff7ef,0xffdcdc,1.81))
+  scene.add(new HemisphereLight(0xfff8ef,0xe3cce0,1.94))
   function light(color,x,y,z,power){
     const sun=new DirectionalLight(color,power)
     sun.position.set(x,y,z)
     scene.add(sun)
   }
-  light(0xfff1dc,4,7,5,2.05)
-  light(0xa2eeff,-5,1,3,.94)
-  light(0xffefaa,-2,4,-4,2.3)
+  light(0xfff0dd,-4,6,6,2.16)
+  light(0xc8e1ff,5,2,3,.86)
+  light(0xffe3b2,3,4,-5,1.76)
   function stand(geo,color,y){
     const item=new Mesh(geo,new MeshStandardMaterial({color}))
     item.position.y=y
@@ -64,8 +64,9 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
   function draw(now){
     animation=0
     if(!alive || !visible || document.hidden || !actors.length) return
-    started??=now
-    const elapsed=still?1.3:Math.min(1.3,(now-started)/1000)
+    // Begin on the first painted pose. Shader compilation can otherwise
+    // consume the entire anticipation on older phones.
+    const elapsed=still?1.3:Math.min(1.3,Math.max(0,now-(started??now))/1000)
     const done=!interactive && elapsed>=1.3
     if(done || dirty || now-previous>=1000/(low?24:30)-1) {
       previous=now
@@ -77,6 +78,7 @@ export function stage(canvas, {layout='closet',onFrame,onError}={}) {
           pivot.rotation.y=interactive?angle:actors.length===1?-.1:(actors.length-1-2*i)*.17
         })
         renderer.render(scene,camera)
+        started??=performance.now()
         onFrame?.()
       } catch(error){
         if(!onError)throw error

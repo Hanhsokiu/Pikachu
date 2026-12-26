@@ -1,11 +1,39 @@
 import {
   Group, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, TorusGeometry,
   TubeGeometry, LatheGeometry, CatmullRomCurve3, Shape, ExtrudeGeometry, Vector2, Vector3,
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
 } from 'three'
 import { piece } from './wardrobe.js'
 
 const ivory='#fff5dc', ink='#281b32', gold='#ffb523', pink='#ff8290'
 const sides=[-1,1]
+
+// Directional fibres for the coat, crosswise stitches for fabric. Bake once
+// on the CPU. Mipmaps keep the texture from shimmering on small silhouettes.
+const swatches=new Map()
+function textile(kind){
+  const size=128
+  if(!swatches.has(kind)){
+    const pixels=new Uint8Array(size*size*4)
+    let seed=275
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      const fuzz=seed>>>24
+      const stitch=(x+(y>>1))%4===0 || y%4===0
+      const shade=kind==='coat'?170+fuzz/3: (stitch?175:224)+fuzz/9
+      pixels.set([shade,shade,shade,255],4*(y*size+x))
+    }
+    swatches.set(kind,pixels)
+  }
+  const map=new DataTexture(swatches.get(kind),size,size)
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.repeat.set(kind==='coat'?2:1,kind==='coat' ? .65 : 1)
+  map.magFilter=LinearFilter
+  map.minFilter=LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
 
 // Local pivots let ears, glasses, headwear and the tail follow the same pose on every body.
 export function makeBuddy(look,gesture='idle') {
@@ -14,6 +42,11 @@ export function makeBuddy(look,gesture='idle') {
   const fur=piece(look,'pet').color, shirt=piece(look,'shirt').color
   const pants=piece(look,'pants').color, shoes=piece(look,'shoes').color
   const hat=piece(look,'hat').color
+  const coat=textile('coat'),fabric=textile('fabric')
+  const prize=gesture==='trophy'||gesture==='finale'
+  const spin=gesture==='spin'||gesture==='finale'
+  const cheer=spin||prize||gesture==='jump'
+  const retry=gesture==='encourage'
   const sphere=new SphereGeometry(1,28,18)
   const small=new SphereGeometry(1,14,10)
   function mount(parent,item,x,y,z) {
@@ -22,9 +55,15 @@ export function makeBuddy(look,gesture='idle') {
     return item
   }
   function mesh(parent,geo,color,x,y,z) {
-    if(!materials.has(color)) materials.set(color,new MeshStandardMaterial({
-      color,roughness:color===ink ? .22 : .65,metalness:color===gold ? .22 : 0,
-    }))
+    if(!materials.has(color)){
+      const metal=color===gold||color==='#ffe18a'||color==='#ffdc70'
+      const plush=color===fur||color===ivory||color===pink||color==='#443848'
+      const cloth=color===pants||color===shirt||(color===hat && look.hat!=='crown')
+      materials.set(color,new MeshStandardMaterial({
+        color,roughness:metal ? .34 : color===ink ? .36 : .96,metalness:metal ? .34 : 0,
+        map:plush?coat:cloth?fabric:null,
+      }))
+    }
     resources.add(geo)
     return mount(parent,new Mesh(geo,materials.get(color)),x,y,z)
   }
@@ -60,7 +99,7 @@ export function makeBuddy(look,gesture='idle') {
   const body=mount(root,new Group(),0,0,0)
   const head=mount(body,new Group(),0,2.16,0)
   const tail=mount(body,new Group(),0,.76,-.32)
-  const eyes=[],arms=[]
+  const eyes=[],arms=[],ears=[],lids=[]
   if(fox){
     ball(tail,fur,.69,.22,-.38,.32,.67,.29,-.86)
     ball(tail,ivory,1.08,.57,-.38,.23,.39,.22,-.86)
@@ -196,8 +235,9 @@ export function makeBuddy(look,gesture='idle') {
   ball(head,fur,0,0,0,.946,.807,.788)
   ball(head,fur,0,-.165,0,.97,.624,.763)
   for (const s of sides) {
+    const ear=mount(head,new Group(),s*(bunny ? .536 : cat||fox ? .61 : .688),.566,0)
+    ears.push(ear)
     if(cat||fox) {
-      const ear=mount(head,new Group(),s*.61,.566,0)
       ear.rotation.z=-s*.33
       const shape=new Shape()
       shape.moveTo(-.25,-.12)
@@ -210,9 +250,9 @@ export function makeBuddy(look,gesture='idle') {
       if(fox)ball(head,ivory,s*.5,-.274,.516,.426,.211,.18,s*.22)
       else for(let i=0;i<2;i++)ball(head,'#cc652a',s*.844,-.067-i*.121,.328,.096,.037,.067,s*.23)
     } else {
-      const y=bunny ? .833 : .59, x=bunny ? .536 : .688
-      ball(head,panda?ink:fur,s*x,y,-.082,bunny ? .221 : .338,bunny ? .61 : .33,.183,-s*.205)
-      ball(head,bunny?pink:'#69352a',s*x,y+.036,.017,bunny ? .126 : .216,bunny ? .49 : .22,.109,-s*.205)
+      const y=bunny ? .267 : .024
+      ball(ear,panda?'#332841':fur,0,y,-.082,bunny ? .221 : .338,bunny ? .61 : .33,.183,-s*.205)
+      ball(ear,bunny?pink:'#69352a',0,y+.036,.017,bunny ? .126 : .216,bunny ? .49 : .22,.109,-s*.205)
     }
     if(panda)ball(head,'#443848',s*.38,-.045,.666,.244,.294,.104,s*.45).rotation.y=s*.4
     const eye=mount(head,new Group(),s*.367,-.035,panda ? .767 : .716)
@@ -222,10 +262,28 @@ export function makeBuddy(look,gesture='idle') {
     ball(eye,'#824032',0,-.077,.052,.078,.054,.019)
     ball(eye,'#ffffff',-.033,.061,.073,.046)
     ball(eye,'#ffffff',.052,-.04,.067,.019)
+    if(cheer||retry){
+      const lid=tube(head,ink,.026,[[-.116,0,0],[0,retry?-.046:.078,.012],[.116,0,0]])
+      lid.position.copy(eye.position)
+      lid.position.z+=.04
+      lid.rotation.y=eye.rotation.y
+      lids.push(lid)
+      if(retry){
+        const brow=tube(head,'#6a392c',.023,[[0,0,0],[s*.075,-.044,0],[s*.13,-.055,-.01]])
+        brow.position.set(s*.25,.205,.735)
+        brow.rotation.y=s*.34
+      }
+    }
     ball(head,pink,s*.571,-.209,.586,.121,.058,.034).rotation.y=s*.58
     ball(head,ivory,s*.113,-.235,.739,.185,.149,.078)
-    tube(head,'#4e2430',.014,[[0,-.223,.824],[s*.071,-.282,.825],[s*.135,-.235,.821]])
+    if(!cheer&&!retry)tube(head,'#4e2430',.014,[[0,-.223,.824],[s*.071,-.282,.825],[s*.135,-.235,.821]])
   }
+  const smile=mount(head,new Group(),0,-.322,.822)
+  if(cheer){
+    ball(smile,'#602437',0,0,0,.132,.122,.031)
+    ball(smile,'#ff8992',0,-.057,.023,.083,.047,.012)
+  }
+  if(retry)tube(smile,'#512c37',.018,[[-.095,-.018,0],[0,.021,.009],[.095,-.018,0]])
   if(cat)for(let i=-1;i<=1;i++)ball(head,'#df7732',i*.127,.534,.586-Math.abs(i)*.013,.034,.127,.024,i*.11).rotation.x=-.68
   ball(head,bunny?'#ed6f85':ink,0,-.18,.824,.074,.047,.036)
   if(look.charm==='bow'){
@@ -310,10 +368,6 @@ export function makeBuddy(look,gesture='idle') {
     ball(top,'#dc205d',0,.164,.39,.067,.084,.039)
   }
 
-  const prize=gesture==='trophy'||gesture==='finale'
-  const spin=gesture==='spin'||gesture==='finale'
-  const cheer=spin||prize||gesture==='jump'
-  const retry=gesture==='encourage'
   let cup
   if(prize){
     // Keep the cup next to the paw and clear of tall hats.
@@ -329,26 +383,43 @@ export function makeBuddy(look,gesture='idle') {
     if(gesture!=='idle'){
       const progress=Math.min(1,Math.max(0,time/1.28))
       const ease=x=>x*x*(3-2*x)
-      const lift=ease(Math.min(1,progress*3.5))
-      const jump=Math.max(0,1-((progress-.44)/.345)**2)
-      const turn=ease(Math.min(1,Math.max(0,(progress-.12)/.62)))
-      const nod=Math.sin(Math.PI*progress)**2
+      const ramp=(a,b)=>ease(Math.min(1,Math.max(0,(progress-a)/(b-a))))
+      const lift=ramp(cheer ? .13 : .04,.43)
+      const jump=cheer?Math.max(0,1-((progress-.455)/.255)**2):0
+      const turn=ramp(.16,.76)
+      const gather=cheer?ramp(0,.12)-ramp(.12,.22):0
+      const landing=cheer?ramp(.67,.75)-ramp(.75,.91):0
+      const nod=retry?ramp(0,.31)-ramp(.47,.85):0
+      const rebound=retry?ramp(.72,.88)-ramp(.88,1):0
       const waving=gesture==='wave'
-      root.position.y=cheer ? .31*jump : 0
-      root.rotation.y=spin?Math.PI*2*turn:0
-      head.rotation.x=retry ? .43*nod-.08*lift : -.09*jump
-      head.rotation.z=retry?-.14*lift:.12*lift
-      head.rotation.y=.12*nod
-      for(const eye of eyes)eye.scale.y=retry?1-.94*nod:1-.45*jump
-      arms[0].rotation.z=-.375-(cheer ? 1.85*lift : retry ? .35*lift : 0)
-      arms[1].rotation.z=.375+lift*(prize?1.72:cheer?1.85:waving?1.64+.37*nod*Math.sin(time*18):.68)
-      arms[1].rotation.x=retry?-1.15*lift:-.22
+      const settle=.12*gather+.093*landing+.045*nod
+      const sway=Math.sin(time*8)*Math.sin(progress*Math.PI)
+      root.position.y=.34*jump
+      root.rotation.y=spin?Math.PI*2*turn-.22*gather+.12*landing:.14*sway
+      body.scale.y=1-settle+.024*jump
+      body.scale.x=1+settle*.45
+      head.rotation.x=retry ? .47*nod+.075*lift-.16*rebound : .17*gather-.14*jump+.15*landing
+      head.rotation.z=retry?-.115*lift:.11*lift+.09*sway
+      head.rotation.y=retry?-.16*nod:.07*sway
+      smile.scale.y=cheer ? .55+.45*lift+.16*jump : 1
+      const shut=cheer?(jump>.52||landing>.72||(!prize&&progress>.87)):nod>.88
+      for(let i=0;i<2;i++){
+        const s=sides[i]
+        ears[i].rotation.z=-s*((cat||fox ? .33 : 0)+.43*nod+.19*landing-.12*jump+.05*sway)
+        eyes[i].visible=!shut
+        eyes[i].scale.y=retry?1-.55*nod:1-.31*landing
+        if(lids[i])lids[i].visible=shut
+      }
+      arms[0].rotation.z=-.375-(cheer ? 1.49*lift+.43*jump-.29*landing : retry ? .23*lift : 0)
+      arms[1].rotation.z=.375+lift*(prize?1.72+.12*jump:cheer?1.63+.31*jump:waving?1.64+.4*sway:0)
+      if(retry)arms[1].rotation.z-=.93*ramp(.42,.82)
+      arms[1].rotation.x=retry?-1.48*ramp(.45,.86):-.22
       if(prize){
         cup.position.x=.415+.63*Math.sin(arms[1].rotation.z)
         cup.position.y=1.29-.59*Math.cos(arms[1].rotation.z)+.09
         cup.scale.setScalar(lift)
       }
-      tail.rotation.y=.35*Math.sin(time*6)
+      tail.rotation.y=.35*sway
       return
     }
     const t=time, wave=action<1.25?Math.sin(Math.PI*action/1.25):0
@@ -365,6 +436,8 @@ export function makeBuddy(look,gesture='idle') {
   }
   pose(0,2)
   return {root,pose,dispose(){
+    coat.dispose()
+    fabric.dispose()
     for(const geometry of resources) geometry.dispose()
     for(const material of materials.values()) material.dispose()
   }}

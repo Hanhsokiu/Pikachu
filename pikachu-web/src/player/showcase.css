@@ -17,6 +17,14 @@
 .cast-spot:empty {visibility:hidden}
 .cast-spot .buddy-print {position:absolute;inset:0;width:100%;height:98%;filter:drop-shadow(0 3px 1px #22315933)}
 .buddy-cast[data-ready] .buddy-print {visibility:hidden}
+.cast-solo .cast-spot:not(.season-star)::before,.cast-duel .cast-spot:not(.season-star)::before {
+  height:13%;width:45%;bottom:1%;max-width:125px;
+  background:radial-gradient(ellipse,#703c2590 0%,#74452e48 24%,transparent 70%);
+  box-shadow:none;
+}
+.cast-duel .cast-spot:not(.season-star)::before {background:radial-gradient(ellipse,#21183bba,transparent 70%)}
+.cast-solo .cast-spot,.cast-duel .cast-spot {background:none}
+.finish-buddy .cast-solo {height:clamp(105px,22dvh,188px)}
 .unknown-buddy {
   display:inline-grid;place-items:center;border-radius:50%;color:white;background:#576895;
   font-size:2.5em;aspect-ratio:1;width:1.6em;border:2px dashed #fff8;
@@ -129,10 +137,22 @@ button.rank-person:hover,button.rank-person:focus-visible {color:#007f8c;text-de
   .duel-result .buddy-versus>strong {font-size:1em}
 }
 @media(prefers-reduced-motion:no-preference){
+  html[data-motion=on] .buddy-cast[data-ready] canvas {animation:buddy-resolve .16s ease-out}
+  html[data-motion=on] .buddy-cast[data-ready] .buddy-print {animation:buddy-retire .16s ease-in}
+  html[data-motion=on] .finish-buddy:is(.pose-jump,.pose-spin,.pose-trophy,.pose-finale) .buddy-cast[data-ready] .cast-spot::before {
+    animation:buddy-contact 1.28s linear both;
+  }
   html[data-motion=on] .finish-buddy::before,html[data-motion=on] .finish-buddy::after {
     animation:buddy-spark .68s ease-out 2 alternate;
   }
   html[data-motion=on] .cast-duel .buddy-print {animation:buddy-hello .55s ease-out}
 }
 @keyframes buddy-spark {from{transform:scale(.4) rotate(-45deg);opacity:.35}}
+@keyframes buddy-resolve {from{opacity:0}to{opacity:1}}
+@keyframes buddy-retire {from{visibility:visible;opacity:1}to{visibility:visible;opacity:0}}
 @keyframes buddy-hello {from{transform:translateY(8%) rotate(-6deg)}}
+@keyframes buddy-contact {
+  0%,20%,72%,100% {opacity:1;transform:scale(1)}
+  46% {opacity:.4;transform:scale(.7)}
+  76% {transform:scale(1.12)}
+}

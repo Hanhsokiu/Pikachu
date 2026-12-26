@@ -41,6 +41,8 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 
 ### Nhân vật và điều khiển cảm ứng
 
+- Nhân vật dùng vân lông và vải tạo tại chỗ. Màn kết quả tính thời gian từ khung hình 3D đầu tiên để không bỏ qua động tác lấy đà khi tải lần đầu. Nếu chọn giảm chuyển động, game hiển thị tư thế cuối.
+
 - Màn kết quả dùng một cảnh 3D chung cho cả hai người khi đấu đôi. Hoạt ảnh kết thúc sau 1,3 giây. Bục Top 3 dựng một khung hình tĩnh. Chạm vào nhân vật hoặc tên để xem đồ, xoay và phóng to. Bảng điểm cũ thiếu thông tin trang phục hiện dấu hỏi. Khi đang chơi và đếm ngược, game không khởi tạo cảnh 3D. Chế độ đồ họa thấp dùng hình minh họa ở màn kết quả và bảng điểm.
 - Điểm Overload, Tiến hóa và Blitz được so với lịch sử cá nhân cùng chế độ trước khi lưu. Kỷ lục cần điểm dương và cao hơn mọi lần trước. Hòa, mất kết nối và bỏ cuộc dùng cử chỉ trung tính. Khung Quán quân mùa đang trang bị thêm ánh sáng vàng quanh bục.
 - Trên Supabase hiện tại, [migration ngoại hình](supabase/migrations/202612260001_player_cards.sql) đã được áp dụng riêng ngày 26/12/2026. Tránh chạy lại các migration cũ khi lịch sử CLI trống. Hàm `player_cards` đọc tối đa 101 ID, chỉ cho phép xem chính mình, người đã có điểm xác thực hoặc đối thủ chung phòng. Dữ liệu công khai gồm ID, biệt danh, sáu mã ngoại hình và dấu hiệu đang dùng khung mùa. Khi bổ sung trang phục, cập nhật cả danh sách cho phép trong `card_look` bằng migration mới. Thông tin này chỉ dùng để hiển thị, không làm bằng chứng sở hữu hay căn cứ tính điểm.
@@ -50,6 +52,9 @@ Bản Preview và bản chính dùng chung Supabase **Pikachu-improvements** (`u
 - Trên điện thoại, chạm lần lượt hoặc vuốt nhanh giữa hai ô giống nhau liền cạnh. Giữ 200 ms để soi, kéo đến ô rồi thả để chọn. Trong Overload, hiệu ứng trên thiết bị cấu hình thấp được giảm và mỗi hàng chỉ cập nhật khi các ô, vùng chọn hoặc trạng thái báo lỗi trong hàng thay đổi.
 
 ### Tài khoản và thi đấu
+
+- Nhiệm vụ có 8 mục mỗi ngày (một mục luân phiên theo thứ trong tuần), 9 mục mỗi tuần và 8 hành trình dài hạn với 4 mốc mỗi hành trình. Mốc tuần tính từ 0 giờ thứ Hai theo giờ Việt Nam. Ngày và tuần đều có rương riêng khi đạt 5 mục bất kỳ. Điểm danh không tính vào rương. Nhiệm vụ sinh tồn cần nối ít nhất 10 cặp cùng ván. Các trận PvP bỏ cuộc và mất kết nối không tính vào nhiệm vụ thắng PvP.
+- Nút nhận tất cả chỉ nhận các phần thưởng đã đủ điều kiện trong thẻ hiện tại. Mã thưởng ngày cũ vẫn giữ nguyên. Các mốc dài hạn tính cả lịch sử đã lưu, mỗi mốc nhận một lần. Giống các nhiệm vụ trước đây, việc tính xu diễn ra trên máy người chơi và đồng bộ qua hồ sơ hiện có.
 
 - [Tên người chơi duy nhất](supabase/migrations/202612250004_unique_player_names.sql) được quản lý trong bảng riêng theo ID tài khoản. Đăng ký kiểm tra tên trước khi gửi email. Máy chủ giữ tên khi tài khoản đăng nhập lần đầu hoặc gửi điểm đã xác thực. Nếu hai tài khoản cùng xin một tên, chỉ một tài khoản giữ được tên đó. Khi khởi tạo, tài khoản bị trùng nhận hậu tố tạm và có thể đổi miễn phí. Ưu tiên giữ tên cho tài khoản có điểm xác thực, sau đó đến tài khoản tạo trước. Tên cũ có thể được người khác sử dụng sau khi đổi.
 
